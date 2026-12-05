@@ -808,7 +808,9 @@ export const SettingsScreen: React.FC<{
             style={styles.appLogo}
             resizeMode="cover"
           />
-          <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>ResellTracker v1.3.12</Text>
+          <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>
+            ResellTracker v{require('../../app.json')?.expo?.version || '1.3.15'}
+          </Text>
           <Text style={[styles.infoSub, { color: colors.textMuted }]}>
             Progettata per venditori indipendenti su Vinted, eBay, Wallapop e Subito.
           </Text>

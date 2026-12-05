@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { getAllInventoryItems } from './db';
 import { calculateResellProfit } from './feeCalculator';
 import { getAllAvailablePlatforms } from './customPlatformManager';
+import { getActiveCurrencyCode, getActiveCurrencySymbol } from './fiscalManager';
 
 export async function exportInventoryToCSV(): Promise<{ success: boolean; message: string }> {
   try {
@@ -25,11 +26,14 @@ export async function exportInventoryToCSV(): Promise<{ success: boolean; messag
     const now = new Date();
     const formattedExportDate = `${now.toLocaleDateString('it-IT')} ${now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
 
+    const currencyCode = getActiveCurrencyCode();
+    const currencySym = getActiveCurrencySymbol();
+
     // Official Report Metadata Header
     csvContent += `# =====================================================================\r\n`;
     csvContent += `# RESELLTRACKER - REGISTRO CONTABILE & VENDITE RESELLER\r\n`;
     csvContent += `# Data di Generazione: ${formattedExportDate}\r\n`;
-    csvContent += `# Totale Record: ${items.length} articoli | Valuta: EUR (€)\r\n`;
+    csvContent += `# Totale Record: ${items.length} articoli | Valuta: ${currencyCode} (${currencySym})\r\n`;
     csvContent += `# Separatore Standard Europeo: Punto e virgola (;)\r\n`;
     csvContent += `# =====================================================================\r\n\r\n`;
 
@@ -44,13 +48,13 @@ export async function exportInventoryToCSV(): Promise<{ success: boolean; messag
       'Canali Pubblicati',
       'Quantità',
       'Stato Articolo',
-      'Costo Acquisto Unitario (€)',
-      'Totale Costo Acquisto (€)',
-      'Prezzo Vendita Unitario (€)',
-      'Totale Ricavo Lordo (€)',
-      'Commissioni Piattaforma (€)',
-      'Spese Spedizione & Imballo (€)',
-      'Guadagno Netto Totale (€)',
+      `Costo Acquisto Unitario (${currencySym})`,
+      `Totale Costo Acquisto (${currencySym})`,
+      `Prezzo Vendita Unitario (${currencySym})`,
+      `Totale Ricavo Lordo (${currencySym})`,
+      `Commissioni Piattaforma (${currencySym})`,
+      `Spese Spedizione & Imballo (${currencySym})`,
+      `Guadagno Netto Totale (${currencySym})`,
       'Margine Netto (%)',
       'ROI Netto (%)',
       'Foto Articolo',
@@ -213,10 +217,13 @@ export async function exportInventoryToCSV(): Promise<{ success: boolean; messag
     file.create();
     await file.write(csvContent);
 
-    await Sharing.shareAsync(file.uri, {
+    // Launch share sheet asynchronously without awaiting forever (Android share chooser dismissal does not resolve onActivityResult)
+    Sharing.shareAsync(file.uri, {
       mimeType: 'text/csv',
       dialogTitle: 'Esporta Registro Vendite CSV (Excel)',
       UTI: 'public.comma-separated-values-text',
+    }).catch((shareErr) => {
+      console.log('CSV share sheet dismissed or error:', shareErr);
     });
 
     return {

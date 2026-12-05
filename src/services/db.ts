@@ -58,6 +58,27 @@ function initDatabase(db: SQLite.SQLiteDatabase) {
       unlockedAt TEXT NOT NULL
     );
   `);
+
+  // User settings table (Pro status, XP, theme, language, fiscal/currency preferences)
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS user_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+
+  // Custom platforms table
+  db.execSync(`
+    CREATE TABLE IF NOT EXISTS custom_platforms (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      fee_percent REAL NOT NULL,
+      fixed_fee REAL NOT NULL,
+      color TEXT NOT NULL,
+      badge_bg TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
 }
 
 export function getAllInventoryItems(statusFilter?: ItemStatus | 'all'): InventoryItem[] {
@@ -214,21 +235,22 @@ export function recordPartialSale(
   const currentQty = originalItem.quantity || 1;
   const remainingQty = Math.max(0, currentQty - soldQuantity);
 
-  // 1. Decrement quantity on the original listed item (or mark as sold if 0 remaining)
+  // 1. If selling all remaining units, update the original record directly (no ghost 0-qty row)
+  const soldPlatform = soldPlatformId || originalItem.platformId;
   if (remainingQty === 0) {
     db.runSync(
-      `UPDATE inventory SET quantity = 0, status = 'sold' WHERE id = ?`,
-      [originalItem.id]
+      `UPDATE inventory SET status = 'sold', actualSellingPrice = ?, platformId = ?, soldAt = ? WHERE id = ?`,
+      [unitSellingPrice, soldPlatform, new Date().toISOString(), originalItem.id]
     );
-  } else {
-    db.runSync(
-      `UPDATE inventory SET quantity = ? WHERE id = ?`,
-      [remainingQty, originalItem.id]
-    );
+    return { remainingQuantity: 0, soldItemId: originalItem.id };
   }
 
+  db.runSync(
+    `UPDATE inventory SET quantity = ? WHERE id = ?`,
+    [remainingQty, originalItem.id]
+  );
+
   // 2. Insert new record for the sold units
-  const soldPlatform = soldPlatformId || originalItem.platformId;
   const platformsStr = JSON.stringify([soldPlatform]);
   const customFeesStr = originalItem.customFees ? JSON.stringify(originalItem.customFees) : null;
   const soldRow = db.runSync(

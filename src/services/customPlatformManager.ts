@@ -1,7 +1,7 @@
 import { getDatabase } from './db';
 import { PlatformConfig, PlatformId } from '../types';
 import { PLATFORMS as BUILTIN_PLATFORMS } from '../constants/platforms';
-import { getRegionalPlatformOrder } from './fiscalManager';
+import { getRegionalPlatformOrder, getActiveCurrencySymbol } from './fiscalManager';
 
 const CUSTOM_COLOR_PALETTES = [
   { color: '#8B5CF6', badgeBg: '#F3E8FF' }, // Purple
@@ -44,10 +44,11 @@ export function getAllCustomPlatforms(): PlatformConfig[] {
       badge_bg: string;
     }>('SELECT * FROM custom_platforms ORDER BY created_at ASC');
 
+    const sym = getActiveCurrencySymbol();
     return rows.map((r) => ({
       id: r.id as PlatformId,
       name: r.name,
-      tagline: `${r.fee_percent}% + ${r.fixed_fee.toFixed(2)}€`,
+      tagline: `${r.fee_percent}% + ${r.fixed_fee.toFixed(2)}${sym}`,
       color: r.color,
       badgeBg: r.badge_bg,
       sellerFeePercent: r.fee_percent,
@@ -56,7 +57,7 @@ export function getAllCustomPlatforms(): PlatformConfig[] {
       buyerProtectionFixed: 0,
       paymentProcessingPercent: 0,
       paymentProcessingFixed: 0,
-      description: `Piattaforma personalizzata: ${r.name} (${r.fee_percent}% + ${r.fixed_fee}€)`,
+      description: `${r.name} (${r.fee_percent}% + ${r.fixed_fee.toFixed(2)}${sym})`,
       isCustom: true,
     }));
   } catch (err) {
@@ -104,10 +105,11 @@ export function addCustomPlatform(
     [newId, trimmedName, feePercent, fixedFee, palette.color, palette.badgeBg, new Date().toISOString()]
   );
 
+  const sym = getActiveCurrencySymbol();
   return {
     id: newId as PlatformId,
     name: trimmedName,
-    tagline: `${feePercent}% + ${fixedFee.toFixed(2)}€`,
+    tagline: `${feePercent}% + ${fixedFee.toFixed(2)}${sym}`,
     color: palette.color,
     badgeBg: palette.badgeBg,
     sellerFeePercent: feePercent,
@@ -116,7 +118,7 @@ export function addCustomPlatform(
     buyerProtectionFixed: 0,
     paymentProcessingPercent: 0,
     paymentProcessingFixed: 0,
-    description: `Piattaforma personalizzata: ${trimmedName}`,
+    description: `${trimmedName} (${feePercent}% + ${fixedFee.toFixed(2)}${sym})`,
     isCustom: true,
   };
 }

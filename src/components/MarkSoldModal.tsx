@@ -174,13 +174,12 @@ export const MarkSoldModal: React.FC<MarkSoldModalProps> = ({
         });
       } else if (xpResult.leveledUp) {
         const isUserPro = isProUser();
+        const delistExtra = isMulti
+          ? `\n\n${strings.markSoldModal.delistNoticeTitle}\n${strings.markSoldModal.delistNoticeBody.replace('{platforms}', otherNames)}`
+          : '';
         const levelMsg = isUserPro
-          ? `Congratulazioni! Sei salito al livello ${xpResult.newLevel.levelNumber}: ${xpResult.newLevel.badge} ${xpResult.newLevel.title}!\n\n✨ Hai sbloccato il nuovo Rango Prestigio e nuovi trofei nella tua bacheca!${
-              isMulti ? `\n\n${strings.markSoldModal.delistNoticeTitle}\n${strings.markSoldModal.delistNoticeBody.replace('{platforms}', otherNames)}` : ''
-            }`
-          : `Congratulazioni! Sei salito al livello ${xpResult.newLevel.levelNumber}: ${xpResult.newLevel.badge} ${xpResult.newLevel.title}!\n\n🎁 Hai sbloccato ${xpResult.proPassAwardedHours} ORE DI PRO PASS GRATIS!\nGoditi capi illimitati ed export completi!${
-              isMulti ? `\n\n${strings.markSoldModal.delistNoticeTitle}\n${strings.markSoldModal.delistNoticeBody.replace('{platforms}', otherNames)}` : ''
-            }`;
+          ? `${xpResult.newLevel.badge} Lv. ${xpResult.newLevel.levelNumber}: ${xpResult.newLevel.title}!${delistExtra}`
+          : `${xpResult.newLevel.badge} Lv. ${xpResult.newLevel.levelNumber}: ${xpResult.newLevel.title}!\n\n🎁 +${xpResult.proPassAwardedHours}h PRO PASS!${delistExtra}`;
 
         showAlert({
           title: isUserPro ? strings.markSoldModal.levelUpProTitle : strings.markSoldModal.levelUpTitle,

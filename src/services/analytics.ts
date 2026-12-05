@@ -4,6 +4,7 @@ import { PLATFORMS } from '../constants/platforms';
 import { getAllAvailablePlatforms } from './customPlatformManager';
 import { InventoryItem, PlatformId } from '../types';
 import { getActiveFiscalRegime, FiscalRegime, getActiveCurrencySymbol } from './fiscalManager';
+import { getSavedLanguage } from '../i18n/LanguageContext';
 
 export interface PlatformStat {
   platformId: PlatformId;
@@ -126,7 +127,8 @@ export function computeAnalytics(): AnalyticsSummary {
 
     // Aggregate by month (using soldAt or createdAt)
     const dateStr = item.soldAt || item.createdAt;
-    const dateObj = new Date(dateStr);
+    const parsedDate = new Date(dateStr);
+    const dateObj = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
     const itemYear = dateObj.getFullYear();
     const monthKey = `${itemYear}-${String(dateObj.getMonth() + 1).padStart(2, '0')}`;
 
@@ -227,11 +229,16 @@ export function computeAnalytics(): AnalyticsSummary {
     return best;
   }, null);
 
-  // Month labels
-  const monthNames = [
-    'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
-    'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre',
-  ];
+  // Localized month labels
+  const MONTH_NAMES_BY_LANG: Record<string, string[]> = {
+    it: ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'],
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    fr: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
+    es: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+    de: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+  };
+  const lang = getSavedLanguage();
+  const monthNames = MONTH_NAMES_BY_LANG[lang] || MONTH_NAMES_BY_LANG.en;
 
   // Build month sequence starting from the FIRST recorded sale up to the current month
   const sortedSoldKeys = Object.keys(monthlyMap).sort();
@@ -249,7 +256,12 @@ export function computeAnalytics(): AnalyticsSummary {
     let y = startYear;
     let m = startMonth;
 
-    while (y < currentYear || (y === currentYear && m <= currentMonth)) {
+    while (
+      !isNaN(y) &&
+      !isNaN(m) &&
+      continuousKeys.length < 120 &&
+      (y < currentYear || (y === currentYear && m <= currentMonth))
+    ) {
       continuousKeys.push(`${y}-${String(m).padStart(2, '0')}`);
       m++;
       if (m > 12) {

@@ -50,6 +50,12 @@ export function setNotificationsEnabled(enabled: boolean): void {
 
 export async function requestNotificationPermissions(): Promise<boolean> {
   try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'ResellTracker Alerts',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
     const settings = await Notifications.getPermissionsAsync();
     if (!settings.granted) {
       const requested = await Notifications.requestPermissionsAsync({

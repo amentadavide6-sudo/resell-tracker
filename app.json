@@ -2,7 +2,7 @@
   "expo": {
     "name": "ResellTracker - Guadagni Vinted & eBay",
     "slug": "resell-tracker",
-    "version": "1.3.14",
+    "version": "1.3.15",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.reselltracker.app",
-      "versionCode": 38,
+      "versionCode": 39,
       "adaptiveIcon": {
         "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -62,5 +62,9 @@
         "projectId": "a2a960ad-01b2-49ef-a161-482a99e6b977"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-8743964016590157~4628866836",
+    "delay_app_measurement_init": true
   }
 }

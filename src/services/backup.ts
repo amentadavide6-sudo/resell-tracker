@@ -31,9 +31,10 @@ export async function exportBackup(): Promise<{ success: boolean; message: strin
 
     const customPlatforms = getAllCustomPlatforms();
 
+    const appVersion = require('../../app.json')?.expo?.version || '1.3.15';
     const payload: BackupPayload = {
       app: 'ResellTracker',
-      version: '1.2.6',
+      version: appVersion,
       createdAt: new Date().toISOString(),
       itemCount: items.length,
       items,

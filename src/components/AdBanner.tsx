@@ -1,11 +1,39 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { isProUser } from '../services/proManager';
-import { getBannerAdUnitId, initAdMob, isAdMobReady } from '../services/admobService';
+import {
+  getBannerAdUnitId,
+  getGoogleMobileAdsModule,
+  initAdMob,
+  isAdMobReady,
+} from '../services/admobService';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
+
+interface AdErrorBoundaryProps {
+  onError: () => void;
+  children: React.ReactNode;
+}
+
+class AdErrorBoundary extends React.Component<AdErrorBoundaryProps, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
 
 interface AdBannerProps {
   onUpgradePress: () => void;
@@ -47,6 +75,10 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
     return null;
   }
 
+  const gma = sdkReady && !adFailed ? getGoogleMobileAdsModule() : null;
+  const BannerAdComponent = gma?.BannerAd;
+  const adaptiveSize = gma?.BannerAdSize?.ANCHORED_ADAPTIVE_BANNER;
+
   return (
     <View
       style={[
@@ -78,15 +110,17 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
         </TouchableOpacity>
       </View>
 
-      {sdkReady && !adFailed && (
-        <View style={[styles.admobSlot, !adLoaded && styles.admobHidden]}>
-          <BannerAd
-            unitId={getBannerAdUnitId()}
-            size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-            onAdLoaded={() => setAdLoaded(true)}
-            onAdFailedToLoad={() => setAdFailed(true)}
-          />
-        </View>
+      {BannerAdComponent && adaptiveSize && !adFailed && (
+        <AdErrorBoundary onError={() => setAdFailed(true)}>
+          <View style={[styles.admobSlot, !adLoaded && styles.admobHidden]}>
+            <BannerAdComponent
+              unitId={getBannerAdUnitId()}
+              size={adaptiveSize}
+              onAdLoaded={() => setAdLoaded(true)}
+              onAdFailedToLoad={() => setAdFailed(true)}
+            />
+          </View>
+        </AdErrorBoundary>
       )}
 
       {(!adLoaded || adFailed) && (

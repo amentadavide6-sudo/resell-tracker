@@ -213,7 +213,9 @@ export default function App() {
       <ThemeProvider>
         <LanguageProvider>
           <CurrencyProvider>
-            <MainApp />
+            <AlertProvider>
+              <MainApp />
+            </AlertProvider>
           </CurrencyProvider>
         </LanguageProvider>
       </ThemeProvider>
