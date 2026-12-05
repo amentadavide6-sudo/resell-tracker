@@ -59,11 +59,11 @@ gradle = gradle.replace(
 fs.writeFileSync(gradlePath, gradle, 'utf8');
 console.log('Successfully configured release signing in android/app/build.gradle');
 
-// 3. Append ProGuard/R8 keep rules for AdMob & RevenueCat so release minification never strips native modules
+// 3. Append ProGuard/R8 keep rules for AdMob, WorkManager/Room & RevenueCat so release minification never strips native modules or RoomDatabase_Impl
 const proguardPath = path.join(__dirname, '..', 'android', 'app', 'proguard-rules.pro');
 if (fs.existsSync(proguardPath)) {
   let proguard = fs.readFileSync(proguardPath, 'utf8');
-  const marker = '# ResellTracker AdMob & IAP keep rules';
+  const marker = '# ResellTracker AdMob, WorkManager/Room & IAP keep rules';
   if (!proguard.includes(marker)) {
     const keepRules = `
 ${marker}
@@ -71,10 +71,15 @@ ${marker}
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.android.ump.** { *; }
 -keep class com.revenuecat.purchases.** { *; }
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.room.** { *; }
+-keep class androidx.startup.** { *; }
 -dontwarn com.google.android.gms.ads.**
 -dontwarn com.google.android.ump.**
+-dontwarn androidx.work.**
 `;
     fs.writeFileSync(proguardPath, proguard + keepRules, 'utf8');
-    console.log('Successfully appended AdMob & IAP keep rules to android/app/proguard-rules.pro');
+    console.log('Successfully appended AdMob, WorkManager/Room & IAP keep rules to android/app/proguard-rules.pro');
   }
 }
