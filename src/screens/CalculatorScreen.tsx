@@ -21,7 +21,7 @@ import { FeeBreakdownCard } from '../components/FeeBreakdownCard';
 import { AddItemModal } from '../components/AddItemModal';
 import { PLATFORMS } from '../constants/platforms';
 import { SHIPPING_PRESETS } from '../constants/shipping';
-import { calculateResellProfit } from '../services/feeCalculator';
+import { calculateResellProfit, calculateRequiredSellingPrice, formatCurrency } from '../services/feeCalculator';
 import {
   getAllAvailablePlatforms,
   getAllCustomPlatforms,
@@ -45,7 +45,9 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
     getAllAvailablePlatforms()
   );
   const [platformId, setPlatformId] = useState<PlatformId>('vinted');
+  const [calcMode, setCalcMode] = useState<'standard' | 'reverse'>('standard');
   const [sellingPrice, setSellingPrice] = useState<string>('25');
+  const [desiredNetProfit, setDesiredNetProfit] = useState<string>('20');
   const [purchaseCost, setPurchaseCost] = useState<string>('5');
   const [sellerShippingCost, setSellerShippingCost] = useState<string>('0');
   const [packagingCost, setPackagingCost] = useState<string>('0.50');
@@ -157,17 +159,36 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
         ? parseFloat(customFixed.replace(',', '.')) || 0
         : parseFloat(feeFixed.replace(',', '.')) || 0;
 
+    const parsedPurchase = parseFloat(purchaseCost.replace(',', '.')) || 0;
+    const parsedShipping = parseFloat(sellerShippingCost.replace(',', '.')) || 0;
+    const parsedPackaging = parseFloat(packagingCost.replace(',', '.')) || 0;
+
+    const effectiveSellingPrice =
+      calcMode === 'reverse'
+        ? calculateRequiredSellingPrice({
+            desiredNetProfit: parseFloat(desiredNetProfit.replace(',', '.')) || 0,
+            purchaseCost: parsedPurchase,
+            sellerShippingCost: parsedShipping,
+            packagingCost: parsedPackaging,
+            platformId,
+            customSellerFeePercent,
+            customSellerFixedFee,
+          })
+        : parseFloat(sellingPrice.replace(',', '.')) || 0;
+
     return {
-      sellingPrice: parseFloat(sellingPrice.replace(',', '.')) || 0,
-      purchaseCost: parseFloat(purchaseCost.replace(',', '.')) || 0,
-      sellerShippingCost: parseFloat(sellerShippingCost.replace(',', '.')) || 0,
-      packagingCost: parseFloat(packagingCost.replace(',', '.')) || 0,
+      sellingPrice: effectiveSellingPrice,
+      purchaseCost: parsedPurchase,
+      sellerShippingCost: parsedShipping,
+      packagingCost: parsedPackaging,
       platformId,
       customSellerFeePercent,
       customSellerFixedFee,
     };
   }, [
+    calcMode,
     sellingPrice,
+    desiredNetProfit,
     purchaseCost,
     sellerShippingCost,
     packagingCost,
@@ -450,13 +471,90 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
               </TouchableOpacity>
             </View>
 
-            <CustomInput
-              label={strings.calculator.sellingPriceLabel}
-              subtitle={strings.calculator.sellingPriceSubtitle}
-              value={sellingPrice}
-              onChangeValue={setSellingPrice}
-              quickAddAmounts={[5, 10, 20]}
-            />
+            {/* Standard vs Reverse Mode Toggle */}
+            <View
+              style={[
+                styles.modeToggleRow,
+                {
+                  backgroundColor: isDark ? '#161F30' : '#F1F5F9',
+                  borderColor: colors.cardBorder,
+                },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.modeToggleBtn,
+                  calcMode === 'standard' && { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setCalcMode('standard')}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modeToggleText,
+                    { color: calcMode === 'standard' ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {strings.calculator.modeStandard}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modeToggleBtn,
+                  calcMode === 'reverse' && { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setCalcMode('reverse')}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modeToggleText,
+                    { color: calcMode === 'reverse' ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {strings.calculator.modeReverse}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {calcMode === 'standard' ? (
+              <CustomInput
+                label={strings.calculator.sellingPriceLabel}
+                subtitle={strings.calculator.sellingPriceSubtitle}
+                value={sellingPrice}
+                onChangeValue={setSellingPrice}
+                quickAddAmounts={[5, 10, 20]}
+              />
+            ) : (
+              <>
+                <CustomInput
+                  label={strings.calculator.targetProfitLabel}
+                  subtitle={strings.calculator.targetProfitSubtitle}
+                  value={desiredNetProfit}
+                  onChangeValue={setDesiredNetProfit}
+                  quickAddAmounts={[5, 10, 20]}
+                />
+                <View
+                  style={[
+                    styles.recommendedBox,
+                    {
+                      backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF',
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.recommendedLabel, { color: colors.textSecondary }]}>
+                      {strings.calculator.recommendedPriceLabel}
+                    </Text>
+                    <Text style={[styles.recommendedPrice, { color: colors.primary }]}>
+                      {formatCurrency(calculationInput.sellingPrice, currencySymbol)}
+                    </Text>
+                  </View>
+                  <Ionicons name="pricetag" size={24} color={colors.primary} />
+                </View>
+              </>
+            )}
 
             <CustomInput
               label={strings.calculator.purchaseCostLabel}
@@ -855,5 +953,42 @@ const styles = StyleSheet.create({
   shippingPresetChipText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 3,
+    marginBottom: 14,
+  },
+  modeToggleBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  recommendedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+  },
+  recommendedLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  recommendedPrice: {
+    fontSize: 22,
+    fontWeight: '900',
   },
 });

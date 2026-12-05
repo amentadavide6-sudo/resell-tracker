@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { CalculationResult, PlatformConfig } from '../types';
 import { formatEuro } from '../services/feeCalculator';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
+import { useAlert } from '../context/AlertContext';
 
 interface FeeBreakdownCardProps {
   result: CalculationResult;
@@ -16,6 +18,7 @@ export const FeeBreakdownCard: React.FC<FeeBreakdownCardProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const { strings } = useTranslation();
+  const { showAlert } = useAlert();
   const [showDetails, setShowDetails] = useState(false);
 
   const isProfit = result.netProfit > 0;
@@ -61,27 +64,45 @@ export const FeeBreakdownCard: React.FC<FeeBreakdownCardProps> = ({
           </View>
 
           <View style={styles.metricsGroup}>
-            <View
+            <TouchableOpacity
               style={[
                 styles.metricPill,
-                { backgroundColor: isProfit ? '#D1FAE5' : '#FEE2E2' },
+                { backgroundColor: isProfit ? '#D1FAE5' : '#FEE2E2', flexDirection: 'row', alignItems: 'center', gap: 4 },
               ]}
+              onPress={() =>
+                showAlert({
+                  title: strings.calculator.marginTooltipTitle,
+                  message: strings.calculator.marginTooltipBody,
+                  type: 'info',
+                })
+              }
+              activeOpacity={0.7}
             >
               <Text style={[styles.metricLabel, { color: profitColor }]}>
                 {strings.calculator.margin}: {result.marginPercent}%
               </Text>
-            </View>
+              <Ionicons name="information-circle-outline" size={13} color={profitColor} />
+            </TouchableOpacity>
 
-            <View
+            <TouchableOpacity
               style={[
                 styles.metricPill,
-                { backgroundColor: isProfit ? '#D1FAE5' : '#FEE2E2', marginTop: 4 },
+                { backgroundColor: isProfit ? '#D1FAE5' : '#FEE2E2', marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 4 },
               ]}
+              onPress={() =>
+                showAlert({
+                  title: strings.calculator.roiTooltipTitle,
+                  message: strings.calculator.roiTooltipBody,
+                  type: 'info',
+                })
+              }
+              activeOpacity={0.7}
             >
               <Text style={[styles.metricLabel, { color: profitColor }]}>
                 {strings.calculator.roi}: {result.roiPercent}%
               </Text>
-            </View>
+              <Ionicons name="information-circle-outline" size={13} color={profitColor} />
+            </TouchableOpacity>
           </View>
         </View>
 

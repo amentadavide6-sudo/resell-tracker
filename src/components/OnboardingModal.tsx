@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
+  Animated,
+  FlatList,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
@@ -19,22 +23,108 @@ interface OnboardingModalProps {
   onClose: () => void;
 }
 
+interface SlideMeta {
+  id: string;
+  accent: string;
+  accentSoftLight: string;
+  accentSoftDark: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
+const SLIDES: SlideMeta[] = [
+  {
+    id: 'marketplaces',
+    accent: '#6366F1',
+    accentSoftLight: '#EEF2FF',
+    accentSoftDark: '#1E1B4B',
+    icon: 'globe-outline',
+  },
+  {
+    id: 'profit',
+    accent: '#10B981',
+    accentSoftLight: '#ECFDF5',
+    accentSoftDark: '#064E3B',
+    icon: 'trending-up',
+  },
+  {
+    id: 'inventory',
+    accent: '#3B82F6',
+    accentSoftLight: '#EFF6FF',
+    accentSoftDark: '#172554',
+    icon: 'layers-outline',
+  },
+  {
+    id: 'fiscal',
+    accent: '#8B5CF6',
+    accentSoftLight: '#F5F3FF',
+    accentSoftDark: '#2E1065',
+    icon: 'shield-checkmark-outline',
+  },
+  {
+    id: 'club',
+    accent: '#F59E0B',
+    accentSoftLight: '#FFFBEB',
+    accentSoftDark: '#451A03',
+    icon: 'trophy-outline',
+  },
+];
+
 export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClose }) => {
   const { colors, isDark } = useTheme();
   const { strings } = useTranslation();
   const { formatCurrency } = useCurrency();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [fiscalSheetVisible, setFiscalSheetVisible] = useState(false);
 
-  const totalSteps = 5;
+  const flatListRef = useRef<FlatList<SlideMeta>>(null);
+  const scrollX = useRef(new Animated.Value(0)).current;
+
+  const totalSteps = SLIDES.length;
   const isLastSlide = currentIndex === totalSteps - 1;
+  const currentAccent = SLIDES[currentIndex]?.accent || colors.primary;
+
+  useEffect(() => {
+    if (visible) {
+      setCurrentIndex(0);
+      scrollX.setValue(0);
+      setTimeout(() => {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+      }, 0);
+    }
+  }, [visible, scrollX]);
+
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: Array<{ index?: number | null }> }) => {
+      const idx = viewableItems[0]?.index;
+      if (typeof idx === 'number') {
+        setCurrentIndex(idx);
+      }
+    }
+  ).current;
+
+  const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
+
+  const goToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(totalSteps - 1, index));
+    flatListRef.current?.scrollToOffset({ offset: clamped * width, animated: true });
+    setCurrentIndex(clamped);
+  };
 
   const handleNext = () => {
     if (isLastSlide) {
       setSeenOnboarding(true);
       onClose();
     } else {
-      setCurrentIndex((prev) => prev + 1);
+      goToIndex(currentIndex + 1);
+    }
+  };
+
+  const handleBack = () => {
+    if (currentIndex > 0) {
+      goToIndex(currentIndex - 1);
     }
   };
 
@@ -43,40 +133,124 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
     onClose();
   };
 
-  const renderSpotlightContent = () => {
-    switch (currentIndex) {
+  const getStepContent = (index: number) => {
+    switch (index) {
+      case 0:
+        return {
+          tag: strings.tour.slide1Tag,
+          title: strings.tour.step1Title,
+          desc: strings.tour.step1Desc,
+        };
+      case 1:
+        return {
+          tag: strings.tour.slide2Tag,
+          title: strings.tour.step2Title,
+          desc: strings.tour.step2Desc,
+        };
+      case 2:
+        return {
+          tag: strings.tour.slide3Tag,
+          title: strings.tour.step3Title,
+          desc: strings.tour.step3Desc,
+        };
+      case 3:
+        return {
+          tag: strings.tour.slide4Tag,
+          title: strings.tour.step4Title,
+          desc: strings.tour.step4Desc,
+        };
+      case 4:
+      default:
+        return {
+          tag: strings.tour.slide5Tag,
+          title: strings.tour.step5Title,
+          desc: strings.tour.step5Desc,
+        };
+    }
+  };
+
+  const renderHeroVisual = (index: number, slide: SlideMeta) => {
+    const surfaceBg = isDark ? '#161F30' : '#FFFFFF';
+    const surfaceBorder = isDark ? '#283548' : '#E2E8F0';
+    const subtleBg = isDark ? '#0F172A' : '#F8FAFC';
+
+    switch (index) {
       case 0:
         return (
-          <View style={styles.spotlightFeatureBox}>
-            <View style={styles.spotlightHeaderRow}>
-              <View style={styles.spotlightPulseDot} />
-              <Text style={styles.spotlightHeaderTag}>PIATTAFORME & GEOLOCALIZZAZIONE</Text>
+          <View style={[styles.heroCard, { backgroundColor: surfaceBg, borderColor: surfaceBorder }]}>
+            {/* Brand mark */}
+            <View style={styles.brandRow}>
+              <View style={[styles.logoRing, { borderColor: `${slide.accent}44` }]}>
+                <Image
+                  source={require('../../assets/icon.png')}
+                  style={styles.brandLogo}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.brandName, { color: colors.textPrimary }]}>ResellTracker</Text>
+                <Text style={[styles.brandSub, { color: colors.textSecondary }]} numberOfLines={1}>
+                  Vinted • eBay • Depop • Wallapop
+                </Text>
+              </View>
+              <View style={[styles.livePill, { backgroundColor: isDark ? '#064E3B' : '#ECFDF5' }]}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>PRO</Text>
+              </View>
             </View>
-            <View style={styles.mockPlatformBar}>
-              <View style={[styles.mockPlatformChip, styles.mockPlatformChipActive]}>
-                <View style={[styles.mockDot, { backgroundColor: '#00A896' }]} />
-                <Text style={styles.mockChipTextActive}>Vinted</Text>
-                <View style={styles.mockBadgeActive}>
-                  <Text style={styles.mockBadgeTextActive}>0%</Text>
+
+            {/* Platform chips */}
+            <View style={styles.chipGrid}>
+              <View
+                style={[
+                  styles.platformChip,
+                  {
+                    backgroundColor: isDark ? '#0F2928' : '#E6FAF8',
+                    borderColor: '#00A896',
+                  },
+                ]}
+              >
+                <View style={[styles.colorDot, { backgroundColor: '#00A896' }]} />
+                <Text style={[styles.chipLabel, { color: isDark ? '#5EEAD4' : '#0F766E' }]}>Vinted</Text>
+                <View style={[styles.feeChip, { backgroundColor: '#00A896' }]}>
+                  <Text style={styles.feeChipText}>0%</Text>
                 </View>
               </View>
-              <View style={styles.mockPlatformChip}>
-                <View style={[styles.mockDot, { backgroundColor: '#E53238' }]} />
-                <Text style={[styles.mockChipText, { color: isDark ? '#94A3B8' : '#64748B' }]}>eBay</Text>
+
+              <View style={[styles.platformChip, { backgroundColor: subtleBg, borderColor: surfaceBorder }]}>
+                <View style={[styles.colorDot, { backgroundColor: '#E53238' }]} />
+                <Text style={[styles.chipLabel, { color: colors.textPrimary }]}>eBay</Text>
               </View>
-              <View style={styles.mockPlatformChip}>
-                <View style={[styles.mockDot, { backgroundColor: '#8E1632' }]} />
-                <Text style={[styles.mockChipText, { color: isDark ? '#94A3B8' : '#64748B' }]}>Poshmark</Text>
+
+              <View style={[styles.platformChip, { backgroundColor: subtleBg, borderColor: surfaceBorder }]}>
+                <View style={[styles.colorDot, { backgroundColor: '#FF2300' }]} />
+                <Text style={[styles.chipLabel, { color: colors.textPrimary }]}>Depop</Text>
               </View>
-              <View style={[styles.mockPlatformChip, { borderColor: '#818CF8' }]}>
-                <Ionicons name="add" size={13} color="#6366F1" />
-                <Text style={[styles.mockChipText, { color: '#6366F1', fontWeight: '700' }]}>+ Nuova</Text>
+
+              <View style={[styles.platformChip, { backgroundColor: subtleBg, borderColor: surfaceBorder }]}>
+                <View style={[styles.colorDot, { backgroundColor: '#8E1632' }]} />
+                <Text style={[styles.chipLabel, { color: colors.textPrimary }]}>Poshmark</Text>
+              </View>
+
+              <View
+                style={[
+                  styles.platformChip,
+                  {
+                    backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF',
+                    borderColor: '#6366F1',
+                    borderStyle: 'dashed',
+                  },
+                ]}
+              >
+                <Text style={[styles.chipLabel, { color: '#6366F1' }]}>{strings.tour.slide1NewBtn}</Text>
               </View>
             </View>
-            <View style={styles.spotlightCalloutBox}>
-              <Ionicons name="globe-outline" size={13} color="#6366F1" />
-              <Text style={styles.spotlightCalloutText} numberOfLines={1}>
-                Ordinamento automatico per paese e canali personalizzati!
+
+            {/* Footer hint */}
+            <View style={[styles.hintBar, { backgroundColor: subtleBg }]}>
+              <Ionicons name="globe-outline" size={14} color={slide.accent} />
+              <Text style={[styles.hintText, { color: colors.textSecondary }]} numberOfLines={2}>
+                {strings.tour.slide1Hint}
               </Text>
             </View>
           </View>
@@ -84,38 +258,63 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
 
       case 1:
         return (
-          <View style={styles.spotlightFeatureBox}>
-            <View style={styles.spotlightHeaderRow}>
-              <View style={styles.spotlightPulseDot} />
-              <Text style={styles.spotlightHeaderTag}>PROFITTO NETTO & MULTIVALUTA</Text>
-            </View>
-            <View style={[styles.mockSplitCard, { backgroundColor: isDark ? '#064E3B22' : '#ECFDF5', borderColor: '#10B981' }]}>
-              <View style={styles.mockProfitRow}>
+          <View style={[styles.heroCard, { backgroundColor: surfaceBg, borderColor: surfaceBorder }]}>
+            <View
+              style={[
+                styles.fintechProfitBox,
+                {
+                  backgroundColor: isDark ? '#064E3B33' : '#ECFDF5',
+                  borderColor: isDark ? '#10B98155' : '#A7F3D0',
+                },
+              ]}
+            >
+              <View style={styles.profitHeader}>
                 <View>
-                  <Text style={[styles.mockProfitLabel, { color: isDark ? '#A7F3D0' : '#047857' }]}>GUADAGNO NETTO</Text>
-                  <Text style={[styles.mockProfitAmount, { color: isDark ? '#34D399' : '#059669' }]}>
-                    +{formatCurrency(19.50)}
+                  <Text style={[styles.profitKicker, { color: isDark ? '#6EE7B7' : '#047857' }]}>
+                    {strings.tour.slide2ProfitLabel}
+                  </Text>
+                  <Text style={[styles.profitValue, { color: isDark ? '#34D399' : '#059669' }]}>
+                    +{formatCurrency(19.5)}
                   </Text>
                 </View>
-                <View style={styles.mockRoiBadge}>
-                  <Text style={styles.mockRoiText}>ROI +390%</Text>
+                <View style={styles.roiPill}>
+                  <Ionicons name="trending-up" size={13} color="#FFFFFF" />
+                  <Text style={styles.roiPillText}>ROI +390%</Text>
                 </View>
               </View>
-              <View style={styles.mockSplitBarTrack}>
-                <View style={[styles.mockSplitSegment, { flex: 78, backgroundColor: '#10B981' }]} />
-                <View style={[styles.mockSplitSegment, { flex: 16, backgroundColor: '#3B82F6' }]} />
-                <View style={[styles.mockSplitSegment, { flex: 6, backgroundColor: '#F59E0B' }]} />
+
+              <View style={styles.splitBarTrack}>
+                <View style={[styles.splitSeg, { flex: 78, backgroundColor: '#10B981' }]} />
+                <View style={[styles.splitSeg, { flex: 16, backgroundColor: '#3B82F6' }]} />
+                <View style={[styles.splitSeg, { flex: 6, backgroundColor: '#F59E0B' }]} />
               </View>
-              <View style={styles.mockSplitLegendRow}>
-                <Text style={styles.mockLegendItem}>🟢 Netto (78%)</Text>
-                <Text style={styles.mockLegendItem}>🔵 Acquisto (16%)</Text>
-                <Text style={styles.mockLegendItem}>🟡 Fee (6%)</Text>
+
+              <View style={styles.legendRow}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                  <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+                    {strings.tour.slide2LegendNet}
+                  </Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+                  <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+                    {strings.tour.slide2LegendCost}
+                  </Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                  <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+                    {strings.tour.slide2LegendFee}
+                  </Text>
+                </View>
               </View>
             </View>
-            <View style={styles.spotlightCalloutBox}>
-              <Ionicons name="cash-outline" size={13} color="#10B981" />
-              <Text style={styles.spotlightCalloutText} numberOfLines={1}>
-                Supporto multivaluta automatico: € Euro, $ Dollaro, £ Sterlina.
+
+            <View style={[styles.hintBar, { backgroundColor: subtleBg }]}>
+              <Ionicons name="cash-outline" size={14} color={slide.accent} />
+              <Text style={[styles.hintText, { color: colors.textSecondary }]} numberOfLines={2}>
+                {strings.tour.slide2Hint}
               </Text>
             </View>
           </View>
@@ -123,38 +322,47 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
 
       case 2:
         return (
-          <View style={styles.spotlightFeatureBox}>
-            <View style={styles.spotlightHeaderRow}>
-              <View style={styles.spotlightPulseDot} />
-              <Text style={styles.spotlightHeaderTag}>INVENTARIO, STOCK & CROSS-LISTING</Text>
-            </View>
-            <View style={[styles.mockInventoryCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <View style={styles.mockItemThumb}>
-                <Ionicons name="shirt" size={22} color="#6366F1" />
+          <View style={[styles.heroCard, { backgroundColor: surfaceBg, borderColor: surfaceBorder }]}>
+            <View style={[styles.itemMockRow, { backgroundColor: subtleBg, borderColor: surfaceBorder }]}>
+              <View style={[styles.itemThumb, { backgroundColor: isDark ? '#1E293B' : '#EEF2FF' }]}>
+                <Ionicons name="shirt-outline" size={26} color="#6366F1" />
               </View>
-              <View style={styles.mockItemMeta}>
-                <View style={styles.mockBadgeRow}>
-                  <View style={styles.mockItemStatusPill}>
-                    <Text style={styles.mockItemStatusText}>In Vendita</Text>
+              <View style={{ flex: 1 }}>
+                <View style={styles.itemBadgesRow}>
+                  <View style={[styles.statusBadge, { backgroundColor: isDark ? '#1E3A8A' : '#DBEAFE' }]}>
+                    <Text style={[styles.statusBadgeText, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>
+                      {strings.tour.slide3Status}
+                    </Text>
                   </View>
-                  <View style={styles.mockQtyPill}>
-                    <Text style={styles.mockQtyText}>Stock: 3 pz</Text>
+                  <View style={[styles.statusBadge, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    <Text style={[styles.statusBadgeText, { color: colors.textPrimary }]}>
+                      {strings.tour.slide3Stock}
+                    </Text>
                   </View>
                 </View>
-                <Text style={[styles.mockItemTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
-                  Giacca Vintage Denim
+                <Text style={[styles.itemTitleText, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {strings.tour.slide3ItemTitle}
                 </Text>
-                <View style={styles.mockItemPlatformsRow}>
-                  <Text style={styles.mockPlatformTag}>Vinted</Text>
-                  <Text style={styles.mockPlatformTag}>Wallapop</Text>
-                  <Text style={styles.mockPlatformTag}>eBay</Text>
+                <View style={styles.miniChannelsRow}>
+                  {['Vinted', 'Wallapop', 'eBay'].map((ch) => (
+                    <View
+                      key={ch}
+                      style={[
+                        styles.miniChannelChip,
+                        { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: surfaceBorder },
+                      ]}
+                    >
+                      <Text style={[styles.miniChannelText, { color: colors.textSecondary }]}>{ch}</Text>
+                    </View>
+                  ))}
                 </View>
               </View>
             </View>
-            <View style={styles.spotlightCalloutBox}>
-              <Ionicons name="shield-checkmark" size={13} color="#10B981" />
-              <Text style={styles.spotlightCalloutText} numberOfLines={1}>
-                Delist Assistant per evitare vendite duplicate su altre piattaforme!
+
+            <View style={[styles.hintBar, { backgroundColor: subtleBg }]}>
+              <Ionicons name="checkmark-done-circle" size={15} color="#10B981" />
+              <Text style={[styles.hintText, { color: colors.textSecondary }]} numberOfLines={2}>
+                {strings.tour.slide3Hint}
               </Text>
             </View>
           </View>
@@ -162,37 +370,45 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
 
       case 3:
         return (
-          <View style={styles.spotlightFeatureBox}>
-            <View style={styles.spotlightHeaderRow}>
-              <View style={styles.spotlightPulseDot} />
-              <Text style={styles.spotlightHeaderTag}>MONITORAGGIO FISCALE ADATTIVO</Text>
-            </View>
-            <View style={[styles.mockDacCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <View style={styles.mockDacHeaderRow}>
-                <Text style={[styles.mockDacTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                  Soglie Fiscali (DAC7 / 1099-K / HMRC)
+          <View style={[styles.heroCard, { backgroundColor: surfaceBg, borderColor: surfaceBorder }]}>
+            <View style={[styles.fiscalBox, { backgroundColor: subtleBg, borderColor: surfaceBorder }]}>
+              <View style={styles.fiscalTopRow}>
+                <Text style={[styles.fiscalTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {strings.tour.slide4Title}
                 </Text>
-                <View style={styles.mockDacSafePill}>
-                  <Text style={styles.mockDacSafeText}>🟢 Conforme</Text>
+                <View style={[styles.safePill, { backgroundColor: isDark ? '#064E3B' : '#DCFCE7' }]}>
+                  <View style={styles.safeDot} />
+                  <Text style={[styles.safePillText, { color: isDark ? '#34D399' : '#15803D' }]}>
+                    {strings.tour.slide4Safe}
+                  </Text>
                 </View>
               </View>
-              <Text style={[styles.mockDacDesc, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                12 / 30 vendite • {formatCurrency(480)} (Nessuna segnalazione fiscale)
+
+              <Text style={[styles.fiscalSubText, { color: colors.textSecondary }]}>
+                {strings.tour.slide4Sub.replace('{amount}', formatCurrency(480))}
               </Text>
-              <View style={styles.mockFiscalBarTrack}>
-                <View style={[styles.mockFiscalBarFill, { width: '40%' }]} />
+
+              <View style={[styles.fiscalTrack, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+                <View style={[styles.fiscalFill, { width: '40%', backgroundColor: '#10B981' }]} />
               </View>
             </View>
-            {/* Configure Fiscal Settings button */}
+
             <TouchableOpacity
-              style={styles.fiscalConfigBtn}
+              style={[
+                styles.fiscalActionBtn,
+                {
+                  backgroundColor: isDark ? '#2E1065' : '#F5F3FF',
+                  borderColor: slide.accent,
+                },
+              ]}
               onPress={() => setFiscalSheetVisible(true)}
               activeOpacity={0.8}
             >
-              <Ionicons name="globe-outline" size={14} color="#FFFFFF" />
-              <Text style={styles.fiscalConfigBtnText}>
+              <Ionicons name="options-outline" size={16} color={slide.accent} />
+              <Text style={[styles.fiscalActionText, { color: slide.accent }]} numberOfLines={1}>
                 {strings.fiscalSheet?.configureFiscalBtn ?? 'Configure Fiscal Settings & Currency'}
               </Text>
+              <Ionicons name="chevron-forward" size={15} color={slide.accent} />
             </TouchableOpacity>
           </View>
         );
@@ -200,31 +416,45 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
       case 4:
       default:
         return (
-          <View style={styles.spotlightFeatureBox}>
-            <View style={styles.spotlightHeaderRow}>
-              <View style={styles.spotlightPulseDot} />
-              <Text style={styles.spotlightHeaderTag}>RESELLER CLUB, STORY & BACKUP</Text>
-            </View>
-            <View style={[styles.mockPerksCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <View style={styles.mockPerkBadgeRow}>
-                <Text style={styles.mockXpBadge}>👑 Livello 4 • Onyx Prestige</Text>
-                <Text style={styles.mockXpBonus}>+200 XP ⚡</Text>
-              </View>
-              <View style={styles.mockPerksMiniGrid}>
-                <View style={[styles.mockMiniPill, { backgroundColor: isDark ? '#312E81' : '#EEF2FF' }]}>
-                  <Ionicons name="share-social" size={13} color="#6366F1" />
-                  <Text style={[styles.mockMiniPillText, { color: '#6366F1' }]}>Story Instagram/TikTok</Text>
-                </View>
-                <View style={[styles.mockMiniPill, { backgroundColor: isDark ? '#064E3B' : '#ECFDF5' }]}>
-                  <Ionicons name="cloud-upload" size={13} color="#10B981" />
-                  <Text style={[styles.mockMiniPillText, { color: '#10B981' }]}>Backup Google Drive</Text>
+          <View style={[styles.heroCard, { backgroundColor: surfaceBg, borderColor: surfaceBorder }]}>
+            <View
+              style={[
+                styles.clubHeaderCard,
+                {
+                  backgroundColor: isDark ? '#451A0344' : '#FFFBEB',
+                  borderColor: isDark ? '#F59E0B55' : '#FDE68A',
+                },
+              ]}
+            >
+              <View style={styles.clubRankRow}>
+                <Text style={[styles.clubRankText, { color: isDark ? '#FCD34D' : '#B45309' }]}>
+                  👑 {strings.tour.slide5Rank}
+                </Text>
+                <View style={styles.xpPill}>
+                  <Text style={styles.xpPillText}>+200 XP ⚡</Text>
                 </View>
               </View>
+
+              <View style={styles.perksRow}>
+                <View style={[styles.perkTile, { backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF' }]}>
+                  <Ionicons name="share-social" size={16} color="#6366F1" />
+                  <Text style={[styles.perkTileText, { color: isDark ? '#A5B4FC' : '#4F46E5' }]} numberOfLines={1}>
+                    {strings.tour.slide5Story}
+                  </Text>
+                </View>
+                <View style={[styles.perkTile, { backgroundColor: isDark ? '#064E3B' : '#ECFDF5' }]}>
+                  <Ionicons name="cloud-done" size={16} color="#10B981" />
+                  <Text style={[styles.perkTileText, { color: isDark ? '#6EE7B7' : '#059669' }]} numberOfLines={1}>
+                    {strings.tour.slide5Backup}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <View style={styles.spotlightCalloutBox}>
-              <Ionicons name="sparkles" size={13} color="#F59E0B" />
-              <Text style={styles.spotlightCalloutText} numberOfLines={1}>
-                Sblocca Temi VIP esclusivi e condividi i tuoi migliori affari!
+
+            <View style={[styles.hintBar, { backgroundColor: subtleBg }]}>
+              <Ionicons name="sparkles" size={14} color="#F59E0B" />
+              <Text style={[styles.hintText, { color: colors.textSecondary }]} numberOfLines={2}>
+                {strings.tour.slide5Hint}
               </Text>
             </View>
           </View>
@@ -232,138 +462,229 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
     }
   };
 
-  const getStepTitle = () => {
-    switch (currentIndex) {
-      case 0:
-        return strings.tour.step1Title;
-      case 1:
-        return strings.tour.step2Title;
-      case 2:
-        return strings.tour.step3Title;
-      case 3:
-        return strings.tour.step4Title;
-      case 4:
-      default:
-        return strings.tour.step5Title;
-    }
-  };
+  const renderSlide = ({ item, index }: { item: SlideMeta; index: number }) => {
+    const content = getStepContent(index);
+    const inputRange = [(index - 1) * width, index * width, (index + 1) * width];
 
-  const getStepDesc = () => {
-    switch (currentIndex) {
-      case 0:
-        return strings.tour.step1Desc;
-      case 1:
-        return strings.tour.step2Desc;
-      case 2:
-        return strings.tour.step3Desc;
-      case 3:
-        return strings.tour.step4Desc;
-      case 4:
-      default:
-        return strings.tour.step5Desc;
-    }
+    const scale = scrollX.interpolate({
+      inputRange,
+      outputRange: [0.92, 1, 0.92],
+      extrapolate: 'clamp',
+    });
+
+    const opacity = scrollX.interpolate({
+      inputRange,
+      outputRange: [0.4, 1, 0.4],
+      extrapolate: 'clamp',
+    });
+
+    const translateY = scrollX.interpolate({
+      inputRange,
+      outputRange: [18, 0, 18],
+      extrapolate: 'clamp',
+    });
+
+    return (
+      <View style={[styles.slidePage, { width }]}>
+        {/* Ambient soft glow orb behind hero card */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.glowOrb,
+            {
+              backgroundColor: item.accent,
+              opacity: isDark ? 0.14 : 0.1,
+            },
+          ]}
+        />
+
+        <Animated.View
+          style={[
+            styles.slideInner,
+            {
+              opacity,
+              transform: [{ scale }, { translateY }],
+            },
+          ]}
+        >
+          {/* Accent Kicker Pill */}
+          <View
+            style={[
+              styles.kickerPill,
+              {
+                backgroundColor: isDark ? item.accentSoftDark : item.accentSoftLight,
+                borderColor: `${item.accent}33`,
+              },
+            ]}
+          >
+            <Ionicons name={item.icon} size={13} color={item.accent} />
+            <Text style={[styles.kickerText, { color: item.accent }]}>{content.tag}</Text>
+          </View>
+
+          {/* Hero Preview Card */}
+          <View style={styles.heroContainer}>{renderHeroVisual(index, item)}</View>
+
+          {/* Editorial Title & Subtitle */}
+          <View style={styles.copyBlock}>
+            <Text style={[styles.slideTitle, { color: colors.textPrimary }]}>{content.title}</Text>
+            <Text style={[styles.slideDesc, { color: colors.textSecondary }]}>{content.desc}</Text>
+          </View>
+        </Animated.View>
+      </View>
+    );
   };
 
   return (
     <>
-      <Modal visible={visible} animationType="fade" transparent onRequestClose={handleSkip}>
-        <View style={styles.overlay}>
-          <SafeAreaView style={styles.safeArea}>
-            <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            {/* Header with Step Counter and Skip */}
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.stepIndicatorPill}>
-                <Text style={styles.stepIndicatorText}>
-                  {strings.tour.stepIndicator
-                    .replace('{current}', (currentIndex + 1).toString())
-                    .replace('{total}', totalSteps.toString())}
-                </Text>
-              </View>
+      <Modal
+        visible={visible}
+        animationType="fade"
+        transparent={false}
+        statusBarTranslucent
+        onRequestClose={handleSkip}
+      >
+        <View
+          style={[
+            styles.root,
+            {
+              backgroundColor: colors.background,
+              paddingTop: Math.max(insets.top, 16),
+              paddingBottom: Math.max(insets.bottom, 20),
+            },
+          ]}
+        >
+          {/* Top Bar: Step Counter + Skip */}
+          <View style={styles.topBar}>
+            <View
+              style={[
+                styles.stepPill,
+                {
+                  backgroundColor: isDark ? '#161F30' : '#FFFFFF',
+                  borderColor: colors.cardBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.stepPillText, { color: colors.textSecondary }]}>
+                {strings.tour.stepIndicator
+                  .replace('{current}', (currentIndex + 1).toString())
+                  .replace('{total}', totalSteps.toString())}
+              </Text>
+            </View>
 
-              {!isLastSlide ? (
-                <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} activeOpacity={0.7}>
-                  <Text style={[styles.skipText, { color: colors.textMuted }]}>{strings.tour.skip}</Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={styles.skipPlaceholder} />
+            {!isLastSlide ? (
+              <TouchableOpacity onPress={handleSkip} style={styles.skipBtn} activeOpacity={0.7}>
+                <Text style={[styles.skipText, { color: colors.textMuted }]}>{strings.tour.skip}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.skipPlaceholder} />
+            )}
+          </View>
+
+          {/* Swipeable Full-Screen Slides */}
+          <View style={styles.carouselWrapper}>
+            <Animated.FlatList
+              ref={flatListRef}
+              data={SLIDES}
+              keyExtractor={(item) => item.id}
+              renderItem={renderSlide}
+              horizontal
+              pagingEnabled
+              bounces={false}
+              showsHorizontalScrollIndicator={false}
+              onScroll={Animated.event(
+                [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                { useNativeDriver: false }
               )}
-            </View>
+              scrollEventThrottle={16}
+              onViewableItemsChanged={onViewableItemsChanged}
+              viewabilityConfig={viewabilityConfig}
+              getItemLayout={(_, idx) => ({
+                length: width,
+                offset: width * idx,
+                index: idx,
+              })}
+            />
+          </View>
 
-            {/* Fixed Spotlight Preview Container */}
-            <View style={styles.spotlightContainer}>
-              {renderSpotlightContent()}
-            </View>
+          {/* Animated Pagination Indicators */}
+          <View style={styles.dotsRow}>
+            {SLIDES.map((s, i) => {
+              const dotInputRange = [(i - 1) * width, i * width, (i + 1) * width];
+              const dotWidth = scrollX.interpolate({
+                inputRange: dotInputRange,
+                outputRange: [8, 28, 8],
+                extrapolate: 'clamp',
+              });
+              const dotOpacity = scrollX.interpolate({
+                inputRange: dotInputRange,
+                outputRange: [0.28, 1, 0.28],
+                extrapolate: 'clamp',
+              });
 
-            {/* Fixed Text Content Container (Does not jump or change card height) */}
-            <View style={styles.textContentContainer}>
-              <Text style={[styles.stepTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-                {getStepTitle()}
-              </Text>
-              <Text style={[styles.stepDesc, { color: colors.textSecondary }]} numberOfLines={4}>
-                {getStepDesc()}
-              </Text>
-            </View>
-
-            {/* Pinned Bottom Footer with Progress Dots & Buttons */}
-            <View style={styles.footerContainer}>
-              <View style={styles.dotsRow}>
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <View
-                    key={idx}
+              return (
+                <TouchableOpacity
+                  key={s.id}
+                  onPress={() => goToIndex(i)}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                >
+                  <Animated.View
                     style={[
                       styles.dot,
                       {
-                        backgroundColor:
-                          idx === currentIndex
-                            ? colors.primary
-                            : isDark
-                            ? '#334155'
-                            : '#E2E8F0',
-                        width: idx === currentIndex ? 24 : 7,
+                        width: dotWidth,
+                        opacity: dotOpacity,
+                        backgroundColor: i === currentIndex ? currentAccent : colors.textMuted,
                       },
                     ]}
                   />
-                ))}
-              </View>
-
-              <View style={styles.footerRow}>
-                {currentIndex > 0 ? (
-                  <TouchableOpacity
-                    style={[
-                      styles.backBtn,
-                      {
-                        borderColor: colors.cardBorder,
-                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                      },
-                    ]}
-                    onPress={() => setCurrentIndex((prev) => prev - 1)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="arrow-back" size={18} color={colors.textSecondary} />
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.backBtnPlaceholder} />
-                )}
-
-                <TouchableOpacity
-                  style={[
-                    styles.nextBtn,
-                    { backgroundColor: colors.primary },
-                    isLastSlide && { backgroundColor: '#10B981' },
-                  ]}
-                  onPress={handleNext}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.nextBtnText}>
-                    {isLastSlide ? strings.tour.finish : strings.tour.next}
-                  </Text>
                 </TouchableOpacity>
-              </View>
-            </View>
+              );
+            })}
           </View>
-          </SafeAreaView>
+
+          {/* Bottom Navigation Bar */}
+          <View style={styles.bottomBar}>
+            {currentIndex > 0 && (
+              <TouchableOpacity
+                style={[
+                  styles.backBtn,
+                  {
+                    backgroundColor: isDark ? '#161F30' : '#FFFFFF',
+                    borderColor: colors.cardBorder,
+                  },
+                ]}
+                onPress={handleBack}
+                activeOpacity={0.75}
+              >
+                <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={[
+                styles.primaryCta,
+                {
+                  backgroundColor: currentAccent,
+                  shadowColor: currentAccent,
+                },
+              ]}
+              onPress={handleNext}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryCtaText}>
+                {isLastSlide ? strings.tour.finish : strings.tour.next}
+              </Text>
+              <Ionicons
+                name={isLastSlide ? 'sparkles' : 'arrow-forward'}
+                size={18}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
+
       <FiscalSettingsSheet
         visible={fiscalSheetVisible}
         onClose={() => setFiscalSheetVisible(false)}
@@ -373,429 +694,468 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ visible, onClo
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  root: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+  },
+  stepPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  stepPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  skipBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  skipText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  skipPlaceholder: {
+    width: 48,
+  },
+  carouselWrapper: {
+    flex: 1,
+  },
+  slidePage: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 24,
+    overflow: 'hidden',
   },
-  safeArea: {
+  glowOrb: {
+    position: 'absolute',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    top: '12%',
+  },
+  slideInner: {
     width: '100%',
     maxWidth: 420,
     alignItems: 'center',
   },
-  modalCard: {
-    width: '100%',
-    height: 520, // FIXED HEIGHT: guarantees no jumping between slides
-    borderRadius: 24,
-    borderWidth: 1.5,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 10,
-    justifyContent: 'space-between',
-  },
-  cardHeaderRow: {
+  kickerPill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    height: 30,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 20,
   },
-  stepIndicatorPill: {
-    backgroundColor: '#6366F118',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  stepIndicatorText: {
+  kickerText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#6366F1',
+    letterSpacing: 0.9,
   },
-  skipBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+  heroContainer: {
+    width: '100%',
+    marginBottom: 28,
   },
-  skipPlaceholder: {
-    width: 60,
-  },
-  skipText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  spotlightContainer: {
-    height: 180, // FIXED HEIGHT: Preview stays completely stable
-    justifyContent: 'center',
-    marginVertical: 4,
-  },
-  spotlightFeatureBox: {
-    backgroundColor: 'rgba(30, 41, 59, 0.95)',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#6366F1',
-    padding: 14,
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
+  heroCard: {
+    width: '100%',
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    gap: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
     elevation: 6,
   },
-  spotlightHeaderRow: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 12,
   },
-  spotlightPulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#10B981',
+  logoRing: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    overflow: 'hidden',
   },
-  spotlightHeaderTag: {
-    fontSize: 10,
+  brandLogo: {
+    width: '100%',
+    height: '100%',
+  },
+  brandName: {
+    fontSize: 17,
     fontWeight: '800',
-    color: '#818CF8',
-    letterSpacing: 0.8,
+    letterSpacing: -0.3,
   },
-  mockPlatformBar: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 10,
+  brandSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
   },
-  mockPlatformChip: {
+  livePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  mockPlatformChipActive: {
-    borderColor: '#00A896',
-    backgroundColor: '#00A89622',
-  },
-  mockDot: {
+  liveDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
+    backgroundColor: '#10B981',
   },
-  mockChipText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  mockChipTextActive: {
+  liveText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#00A896',
+    color: '#10B981',
+    letterSpacing: 0.5,
   },
-  mockBadgeActive: {
-    backgroundColor: '#00A896',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 4,
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  mockBadgeTextActive: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  spotlightCalloutBox: {
+  platformChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(99, 102, 241, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  spotlightCalloutText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#C7D2FE',
-    flex: 1,
-  },
-  mockSplitCard: {
-    padding: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 8,
   },
-  mockProfitRow: {
+  colorDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  chipLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  feeChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  feeChipText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  hintBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  hintText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 17,
+  },
+  fintechProfitBox: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+  },
+  profitHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
+    alignItems: 'flex-start',
   },
-  mockProfitLabel: {
-    fontSize: 9,
+  profitKicker: {
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
-  mockProfitAmount: {
-    fontSize: 18,
+  profitValue: {
+    fontSize: 30,
     fontWeight: '900',
+    letterSpacing: -0.8,
+    marginTop: 2,
   },
-  mockRoiBadge: {
+  roiPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#10B981',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  roiPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  splitBarTrack: {
+    flexDirection: 'row',
+    height: 10,
+    borderRadius: 999,
+    overflow: 'hidden',
+    gap: 3,
+  },
+  splitSeg: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  legendText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  itemMockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  itemThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemBadgesRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 5,
+  },
+  statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  mockRoiText: {
+  statusBadgeText: {
     fontSize: 10,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    fontWeight: '700',
   },
-  mockSplitBarTrack: {
+  itemTitleText: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  miniChannelsRow: {
     flexDirection: 'row',
+    gap: 6,
+  },
+  miniChannelChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  miniChannelText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  fiscalBox: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  fiscalTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fiscalTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  safePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  safeDot: {
+    width: 6,
     height: 6,
     borderRadius: 3,
-    overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
-    marginBottom: 4,
-  },
-  mockSplitSegment: {
-    height: '100%',
-  },
-  mockSplitLegendRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  mockLegendItem: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#94A3B8',
-  },
-  mockInventoryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  mockItemThumb: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: '#EEF2FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mockItemMeta: {
-    flex: 1,
-  },
-  mockBadgeRow: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 2,
-  },
-  mockItemStatusPill: {
-    backgroundColor: '#10B98120',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  mockItemStatusText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#10B981',
-  },
-  mockQtyPill: {
-    backgroundColor: '#6366F120',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  mockQtyText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#6366F1',
-  },
-  mockItemTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  mockItemPlatformsRow: {
-    flexDirection: 'row',
-    gap: 4,
-    marginTop: 2,
-  },
-  mockPlatformTag: {
-    fontSize: 8,
-    fontWeight: '700',
-    color: '#818CF8',
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
-  },
-  mockDacCard: {
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  mockDacHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  mockDacTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  mockDacSafePill: {
-    backgroundColor: '#10B98120',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  mockDacSafeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  mockDacDesc: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginBottom: 6,
-  },
-  mockFiscalBarTrack: {
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(100, 116, 139, 0.2)',
-    overflow: 'hidden',
-  },
-  mockFiscalBarFill: {
-    height: '100%',
     backgroundColor: '#10B981',
-    borderRadius: 2.5,
   },
-  mockPerksCard: {
-    padding: 10,
-    borderRadius: 12,
+  safePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  fiscalSubText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  fiscalTrack: {
+    height: 8,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  fiscalFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  fiscalActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  fiscalActionText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  clubHeaderCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    marginBottom: 8,
+    padding: 16,
+    gap: 14,
   },
-  mockPerkBadgeRow: {
+  clubRankRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginBottom: 6,
   },
-  mockXpBadge: {
-    fontSize: 10,
+  clubRankText: {
+    fontSize: 14,
     fontWeight: '800',
-    color: '#F59E0B',
   },
-  mockXpBonus: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#F59E0B',
+  xpPill: {
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  mockPerksMiniGrid: {
+  xpPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  perksRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 10,
   },
-  mockMiniPill: {
+  perkTile: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    borderRadius: 6,
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
-  mockMiniPillText: {
-    fontSize: 9,
+  perkTileText: {
+    fontSize: 11,
     fontWeight: '700',
   },
-  textContentContainer: {
-    height: 140, // FIXED HEIGHT: Text area never resizes
-    justifyContent: 'center',
+  copyBlock: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 6,
   },
-  stepTitle: {
-    fontSize: 18,
+  slideTitle: {
+    fontSize: 25,
     fontWeight: '900',
-    marginBottom: 6,
-    letterSpacing: -0.3,
+    textAlign: 'center',
+    letterSpacing: -0.5,
+    lineHeight: 31,
+    marginBottom: 10,
   },
-  stepDesc: {
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  footerContainer: {
-    height: 70, // FIXED HEIGHT: Bottom controls stay completely pinned
-    justifyContent: 'flex-end',
+  slideDesc: {
+    fontSize: 15,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 22,
   },
   dotsRow: {
     flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 16,
   },
   dot: {
-    height: 6,
-    borderRadius: 3,
+    height: 8,
+    borderRadius: 4,
   },
-  footerRow: {
+  bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    paddingHorizontal: 24,
   },
   backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 54,
+    height: 54,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backBtnPlaceholder: {
-    width: 44,
-    height: 44,
-  },
-  nextBtn: {
+  primaryCta: {
     flex: 1,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  fiscalConfigBtn: {
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#6366F1',
-    borderRadius: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    marginTop: 8,
+    gap: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
+    elevation: 5,
   },
-  fiscalConfigBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
+  primaryCtaText: {
     color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
 });

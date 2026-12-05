@@ -89,6 +89,49 @@ export function roundCurrency(val: number): number {
   return Math.round((val + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Reverse calculator: given a desired net profit and costs, computes the required
+ * listing/selling price on the selected platform (including platform & payment fees).
+ */
+export function calculateRequiredSellingPrice(params: {
+  desiredNetProfit: number;
+  purchaseCost: number;
+  sellerShippingCost: number;
+  packagingCost: number;
+  platformId: CalculationInput['platformId'];
+  customSellerFeePercent?: number;
+  customSellerFixedFee?: number;
+}): number {
+  const {
+    desiredNetProfit = 0,
+    purchaseCost = 0,
+    sellerShippingCost = 0,
+    packagingCost = 0,
+    platformId,
+    customSellerFeePercent,
+    customSellerFixedFee,
+  } = params;
+
+  const platform: PlatformConfig = getPlatformById(platformId);
+  const sellerFeePercent =
+    customSellerFeePercent !== undefined ? customSellerFeePercent : platform.sellerFeePercent;
+  const sellerFixedFee =
+    customSellerFixedFee !== undefined ? customSellerFixedFee : platform.sellerFixedFee;
+
+  const paymentPct = platform.paymentProcessingPercent > 0 ? platform.paymentProcessingPercent : 0;
+  const paymentFixed = platform.paymentProcessingPercent > 0 ? platform.paymentProcessingFixed : 0;
+
+  const totalPctRate = (sellerFeePercent + paymentPct) / 100;
+  const totalFixedFees = sellerFixedFee + paymentFixed;
+  const directCosts = purchaseCost + sellerShippingCost + packagingCost;
+
+  const numerator = desiredNetProfit + directCosts + totalFixedFees;
+  if (numerator <= 0) return 0;
+
+  const denominator = Math.max(0.05, 1 - totalPctRate);
+  return roundCurrency(numerator / denominator);
+}
+
 export function formatCurrency(val: number, customSymbol?: string): string {
   const safeVal = typeof val === 'number' && !isNaN(val) ? val : 0;
   const symbol = customSymbol || getActiveCurrencySymbol();

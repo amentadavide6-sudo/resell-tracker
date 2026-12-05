@@ -42,6 +42,7 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
   const [totalDbCount, setTotalDbCount] = useState<number>(0);
   const [activeFilter, setActiveFilter] = useState<ItemStatus | 'all'>('listed');
   const [platformFilter, setPlatformFilter] = useState<PlatformId | 'all'>('all');
+  const [sortMode, setSortMode] = useState<'recent' | 'oldest' | 'top_profit'>('recent');
   const [searchQuery, setSearchQuery] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [itemToSell, setItemToSell] = useState<InventoryItem | null>(null);
@@ -89,7 +90,7 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
     loadData();
   }, [loadData]);
 
-  // Filtered by platform & search
+  // Filtered by platform & search + smart sorting
   const displayedItems = useMemo(() => {
     let list = items;
 
@@ -102,15 +103,46 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
       });
     }
 
-    if (!searchQuery.trim()) return list;
-    const q = searchQuery.toLowerCase();
-    return list.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.platformId.toLowerCase().includes(q) ||
-        (item.platforms && item.platforms.some((p) => p.toLowerCase().includes(q)))
-    );
-  }, [items, platformFilter, searchQuery]);
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.platformId.toLowerCase().includes(q) ||
+          (item.platforms && item.platforms.some((p) => p.toLowerCase().includes(q)))
+      );
+    }
+
+    if (sortMode === 'oldest') {
+      return [...list].sort((a, b) => {
+        const ta = new Date(a.createdAt || 0).getTime();
+        const tb = new Date(b.createdAt || 0).getTime();
+        return ta - tb;
+      });
+    }
+
+    if (sortMode === 'top_profit') {
+      const getProfit = (item: InventoryItem) => {
+        const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+        const price = item.status === 'sold' && item.actualSellingPrice ? item.actualSellingPrice : item.targetSellingPrice;
+        const customFee = item.customFees?.[item.platformId];
+        return (
+          calculateResellProfit({
+            sellingPrice: price,
+            purchaseCost: item.purchaseCost,
+            sellerShippingCost: item.sellerShippingCost,
+            packagingCost: item.packagingCost,
+            platformId: item.platformId,
+            customSellerFeePercent: customFee?.percent,
+            customSellerFixedFee: customFee?.fixed,
+          }).netProfit * qty
+        );
+      };
+      return [...list].sort((a, b) => getProfit(b) - getProfit(a));
+    }
+
+    return list;
+  }, [items, platformFilter, searchQuery, sortMode]);
 
   // Overall statistics for listed inventory (taking multi-quantity into account)
   const inventoryStats = useMemo(() => {
@@ -732,6 +764,53 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
         ))}
       </View>
 
+      {/* Smart Sort Bar */}
+      <View style={styles.sortRow}>
+        {(
+          [
+            { id: 'recent', label: strings.inventory.sortRecent, icon: 'time-outline' },
+            { id: 'oldest', label: strings.inventory.sortOldest, icon: 'hourglass-outline' },
+            { id: 'top_profit', label: strings.inventory.sortTopProfit, icon: 'trending-up-outline' },
+          ] as const
+        ).map((opt) => {
+          const active = sortMode === opt.id;
+          return (
+            <TouchableOpacity
+              key={opt.id}
+              onPress={() => setSortMode(opt.id)}
+              style={[
+                styles.sortChip,
+                {
+                  backgroundColor: active
+                    ? isDark
+                      ? '#1E1B4B'
+                      : '#EEF2FF'
+                    : isDark
+                    ? '#161F30'
+                    : '#FFFFFF',
+                  borderColor: active ? colors.primary : colors.cardBorder,
+                },
+              ]}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name={opt.icon}
+                size={12}
+                color={active ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={[
+                  styles.sortChipText,
+                  { color: active ? colors.primary : colors.textSecondary },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       {/* Platform Quick Filter Scroll (Killer Feature J) */}
       <View style={styles.platformFilterContainer}>
         <ScrollView
@@ -1340,5 +1419,26 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: 0.5,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  sortChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  sortChipText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

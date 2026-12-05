@@ -26,6 +26,11 @@ import { shareSoldProfit } from '../services/socialProof';
 import { getAnalyticsData } from '../services/analytics';
 import { sendDac7PushNotification } from '../services/notifications';
 import { checkAndUnlockAchievements } from '../services/achievements';
+import {
+  recordProfitableSaleAndShouldPromptReview,
+  openPlayStoreReview,
+  markReviewPostponed,
+} from '../services/reviewPrompt';
 
 interface MarkSoldModalProps {
   visible: boolean;
@@ -208,6 +213,26 @@ export const MarkSoldModal: React.FC<MarkSoldModalProps> = ({
               },
             },
             { text: strings.markSoldModal.gotItBtn, style: 'cancel' },
+          ],
+        });
+      } else if (totalNetProfit > 0 && recordProfitableSaleAndShouldPromptReview()) {
+        showAlert({
+          title: strings.reviewPrompt.title,
+          message: strings.reviewPrompt.message,
+          type: 'success',
+          icon: 'star',
+          iconColor: '#F59E0B',
+          iconBgColor: '#FEF3C7',
+          buttons: [
+            {
+              text: strings.reviewPrompt.laterBtn,
+              style: 'cancel',
+              onPress: () => markReviewPostponed(),
+            },
+            {
+              text: strings.reviewPrompt.rateNowBtn,
+              onPress: () => openPlayStoreReview(),
+            },
           ],
         });
       }
