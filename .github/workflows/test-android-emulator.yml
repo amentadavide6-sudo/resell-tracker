@@ -40,6 +40,28 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -la /dev/kvm
 
+      - name: Create Emulator Test Script
+        run: |
+          cat << 'EOF' > run-test.sh
+          #!/usr/bin/env bash
+          set +e
+          APK_FILE=$(ls apk-dir/*.apk | head -n 1)
+          echo "Installing $APK_FILE..."
+          adb install -r "$APK_FILE"
+          adb logcat -c
+          echo "Launching com.reselltracker.app..."
+          adb shell monkey -p com.reselltracker.app -c android.intent.category.LAUNCHER 1
+          sleep 12
+          echo "=== PROCESS CHECK ==="
+          adb shell pidof com.reselltracker.app || echo "APP_NOT_RUNNING_CRASHED"
+          echo "=== FATAL / ANDROIDRUNTIME / REACTNATIVE LOGS ==="
+          adb logcat -d -v time AndroidRuntime:E ReactNativeJS:E ReactNative:E libc:F DEBUG:F *:S
+          echo "=== ERROR LOGS FILTERED ==="
+          adb logcat -d -v time *:E | grep -iE "reselltracker|invertase|admob|gms|ads|ump|react|expo|hermes|fatal|exception|crash" | tail -n 120
+          exit 0
+          EOF
+          chmod +x run-test.sh
+
       - name: Run APK on Android Emulator & Capture Logcat
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -49,18 +71,4 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set +e
-            APK_FILE=$(ls apk-dir/*.apk | head -n 1)
-            echo "Installing $APK_FILE..."
-            adb install -r "$APK_FILE"
-            adb logcat -c
-            echo "Launching com.reselltracker.app..."
-            adb shell monkey -p com.reselltracker.app -c android.intent.category.LAUNCHER 1
-            sleep 10
-            echo "=== PROCESS CHECK ==="
-            adb shell pidof com.reselltracker.app || echo "APP_NOT_RUNNING_CRASHED"
-            echo "=== FATAL / ANDROIDRUNTIME / REACTNATIVE LOGS ==="
-            adb logcat -d -v time AndroidRuntime:E ReactNativeJS:E ReactNative:E libc:F DEBUG:F *:S
-            echo "=== ERROR LOGS FILTERED ==="
-            adb logcat -d -v time *:E | grep -iE "reselltracker|invertase|admob|gms|ads|ump|react|expo|hermes|fatal|exception|crash|error" | tail -n 120
+          script: bash ./run-test.sh
