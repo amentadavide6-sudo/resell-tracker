@@ -2,7 +2,7 @@
   "expo": {
     "name": "ResellTracker - Guadagni Vinted & eBay",
     "slug": "resell-tracker",
-    "version": "1.3.12",
+    "version": "1.3.13",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -48,7 +48,14 @@
           "cameraPermission": "L'app accede alla fotocamera per scattare foto agli articoli da vendere."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-8743964016590157~4628866836",
+          "delayAppMeasurementInit": true
+        }
+      ]
     ],
     "extra": {
       "eas": {

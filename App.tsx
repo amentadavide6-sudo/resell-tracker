@@ -17,6 +17,7 @@ import { AdBanner } from './src/components/AdBanner';
 import { hasSeenOnboarding } from './src/services/onboarding';
 import { scheduleSmartNotifications } from './src/services/notifications';
 import { initIapConnection } from './src/services/purchaseService';
+import { initAdMob } from './src/services/admobService';
 
 type Tab = 'calculator' | 'inventory' | 'stats' | 'settings';
 
@@ -33,6 +34,7 @@ function MainApp() {
   useEffect(() => {
     scheduleSmartNotifications();
     initIapConnection();
+    initAdMob();
   }, []);
 
   const handleSaveFromCalculator = () => {

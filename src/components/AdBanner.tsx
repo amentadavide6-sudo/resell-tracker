@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { isProUser } from '../services/proManager';
+import { getBannerAdUnitId, initAdMob, isAdMobReady } from '../services/admobService';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
 
@@ -13,6 +15,9 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
   const { colors, isDark } = useTheme();
   const { strings } = useTranslation();
   const [isPro, setIsPro] = useState(false);
+  const [sdkReady, setSdkReady] = useState(() => isAdMobReady());
+  const [adLoaded, setAdLoaded] = useState(false);
+  const [adFailed, setAdFailed] = useState(false);
 
   useEffect(() => {
     try {
@@ -21,6 +26,21 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
       setIsPro(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (isPro || sdkReady) {
+      return;
+    }
+    let mounted = true;
+    initAdMob().then((ready) => {
+      if (mounted && ready) {
+        setSdkReady(true);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [isPro, sdkReady]);
 
   // Pro users never see ads
   if (isPro) {
@@ -58,18 +78,31 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity
-        style={styles.adWrapper}
-        onPress={onUpgradePress}
-        activeOpacity={0.85}
-      >
-        <Text style={[styles.adTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-          {strings.banner.proTagline}
-        </Text>
-        <Text style={[styles.adSub, { color: colors.textMuted }]} numberOfLines={1}>
-          {strings.banner.proSub}
-        </Text>
-      </TouchableOpacity>
+      {sdkReady && !adFailed && (
+        <View style={[styles.admobSlot, !adLoaded && styles.admobHidden]}>
+          <BannerAd
+            unitId={getBannerAdUnitId()}
+            size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+            onAdLoaded={() => setAdLoaded(true)}
+            onAdFailedToLoad={() => setAdFailed(true)}
+          />
+        </View>
+      )}
+
+      {(!adLoaded || adFailed) && (
+        <TouchableOpacity
+          style={styles.adWrapper}
+          onPress={onUpgradePress}
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.adTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+            {strings.banner.proTagline}
+          </Text>
+          <Text style={[styles.adSub, { color: colors.textMuted }]} numberOfLines={1}>
+            {strings.banner.proSub}
+          </Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -119,6 +152,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 4,
     width: '100%',
+  },
+  admobSlot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  admobHidden: {
+    height: 0,
+    overflow: 'hidden',
   },
   adTitle: {
     fontSize: 12,
