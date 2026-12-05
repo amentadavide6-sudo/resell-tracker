@@ -1,0 +1,59 @@
+name: Test APK on Android Emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'GitHub Actions run ID containing the APK artifact'
+        required: true
+        type: string
+      artifact_name:
+        description: 'Artifact name (e.g. resell-tracker-v1.3.15-binaries)'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  emulator-test:
+    name: Boot Emulator & Capture Crash Logcat
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download APK Artifact
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: ${{ inputs.artifact_name }}
+          path: apk-dir
+
+      - name: List Downloaded Files
+        run: ls -lh apk-dir
+
+      - name: Run APK on Android Emulator & Capture Logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set +e
+            APK_FILE=$(ls apk-dir/*.apk | head -n 1)
+            echo "Installing $APK_FILE..."
+            adb install -r "$APK_FILE"
+            adb logcat -c
+            echo "Launching com.reselltracker.app..."
+            adb shell monkey -p com.reselltracker.app -c android.intent.category.LAUNCHER 1
+            sleep 10
+            echo "=== PROCESS CHECK ==="
+            adb shell pidof com.reselltracker.app || echo "APP_NOT_RUNNING_CRASHED"
+            echo "=== FATAL / ANDROIDRUNTIME / REACTNATIVE LOGS ==="
+            adb logcat -d -v time AndroidRuntime:E ReactNativeJS:E ReactNative:E libc:F DEBUG:F *:S
+            echo "=== ERROR LOGS FILTERED ==="
+            adb logcat -d -v time *:E | grep -iE "reselltracker|invertase|admob|gms|ads|ump|react|expo|hermes|fatal|exception|crash|error" | tail -n 120
