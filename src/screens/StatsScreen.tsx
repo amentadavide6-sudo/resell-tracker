@@ -5,12 +5,15 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
+import { useCurrency } from '../context/CurrencyContext';
 import { useAlert } from '../context/AlertContext';
+import { getDatabase } from '../services/db';
 import { computeAnalytics, AnalyticsSummary } from '../services/analytics';
 import { exportInventoryToCSV } from '../services/csvExport';
 import { formatEuro } from '../services/feeCalculator';
@@ -40,9 +43,25 @@ export const StatsScreen: React.FC<{
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { strings, t, language } = useTranslation();
+  const { currencySymbol } = useCurrency();
   const { showAlert } = useAlert();
   const [stats, setStats] = useState<AnalyticsSummary | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [monthlyGoal, setMonthlyGoal] = useState<number>(() => {
+    try {
+      const db = getDatabase();
+      const row = db.getFirstSync<{ value: string }>(
+        'SELECT value FROM user_settings WHERE key = ?',
+        ['monthly_profit_goal']
+      );
+      const parsed = row ? parseFloat(row.value) : 300;
+      return !isNaN(parsed) && parsed > 0 ? parsed : 300;
+    } catch {
+      return 300;
+    }
+  });
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState<string>('');
 
   const isPro = isProUser();
   const exportCount = getCSVExportCount();
@@ -139,6 +158,30 @@ export const StatsScreen: React.FC<{
   if (!stats) return null;
 
   const hasSales = stats.totalSoldItems > 0;
+  const nowDate = new Date();
+  const currentMonthKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+  const currentMonthStat = stats.monthlyStats.find((m) => m.monthKey === currentMonthKey);
+  const currentMonthProfit = Math.max(0, currentMonthStat?.totalProfit || 0);
+  const goalProgress = monthlyGoal > 0 ? Math.min(1, currentMonthProfit / monthlyGoal) : 0;
+  const goalPct = Math.round(goalProgress * 100);
+  const isGoalReached = currentMonthProfit >= monthlyGoal && monthlyGoal > 0;
+
+  const handleSaveGoal = () => {
+    const val = parseFloat(goalInput.replace(',', '.'));
+    if (!isNaN(val) && val > 0) {
+      setMonthlyGoal(val);
+      try {
+        const db = getDatabase();
+        db.runSync(
+          'INSERT OR REPLACE INTO user_settings (key, value) VALUES (?, ?)',
+          ['monthly_profit_goal', val.toString()]
+        );
+      } catch {
+        // ignore
+      }
+    }
+    setEditingGoal(false);
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 16) }]}>
@@ -175,6 +218,103 @@ export const StatsScreen: React.FC<{
               <Text style={styles.heroMetricVal}>{formatEuro(stats.totalGrossRevenue)}</Text>
               <Text style={styles.heroMetricLab}>{strings.stats.totalRevenue}</Text>
             </View>
+          </View>
+        </View>
+
+        {/* Monthly Profit Goal Card */}
+        <View
+          style={[
+            styles.goalCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: isGoalReached ? '#10B981' : colors.cardBorder,
+            },
+          ]}
+        >
+          <View style={styles.goalHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="flag" size={14} color={isGoalReached ? '#10B981' : colors.primary} />
+                <Text style={[styles.goalTitle, { color: colors.textPrimary }]}>
+                  {strings.stats.monthlyGoalTitle}
+                </Text>
+                {isGoalReached && (
+                  <View style={styles.goalReachedPill}>
+                    <Text style={styles.goalReachedText}>🎉 {strings.stats.monthlyGoalReached}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[styles.goalSub, { color: colors.textSecondary }]}>
+                {strings.stats.monthlyGoalSubtitle}: {formatEuro(currentMonthProfit)} / {formatEuro(monthlyGoal)}
+              </Text>
+            </View>
+
+            {!editingGoal ? (
+              <TouchableOpacity
+                style={[styles.goalEditBtn, { backgroundColor: colors.primaryBg }]}
+                onPress={() => {
+                  setGoalInput(monthlyGoal.toString());
+                  setEditingGoal(true);
+                }}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.goalEditBtnText, { color: colors.primary }]}>
+                  {strings.stats.monthlyGoalEdit}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.goalEditBtn, { backgroundColor: colors.primary }]}
+                onPress={handleSaveGoal}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.goalEditBtnText, { color: '#FFFFFF' }]}>
+                  {strings.stats.monthlyGoalSave}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {editingGoal && (
+            <View style={styles.goalInputRow}>
+              <TextInput
+                style={[
+                  styles.goalTextInput,
+                  {
+                    backgroundColor: colors.inputBg,
+                    borderColor: colors.primary,
+                    color: colors.textPrimary,
+                  },
+                ]}
+                value={goalInput}
+                onChangeText={setGoalInput}
+                keyboardType="decimal-pad"
+                placeholder="300"
+                placeholderTextColor={colors.textMuted}
+                autoFocus
+                onSubmitEditing={handleSaveGoal}
+              />
+              <Text style={[styles.goalCurrencySuffix, { color: colors.textSecondary }]}>
+                {currencySymbol}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.goalBarRow}>
+            <View style={[styles.goalTrack, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+              <View
+                style={[
+                  styles.goalFill,
+                  {
+                    width: `${goalPct}%`,
+                    backgroundColor: isGoalReached ? '#10B981' : colors.primary,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={[styles.goalPctText, { color: isGoalReached ? '#10B981' : colors.primary }]}>
+              {goalPct}%
+            </Text>
           </View>
         </View>
 
@@ -1022,5 +1162,86 @@ const styles = StyleSheet.create({
   dac7Fill: {
     height: '100%',
     borderRadius: 3,
+  },
+  goalCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 14,
+    gap: 10,
+  },
+  goalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  goalTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  goalSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  goalReachedPill: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  goalReachedText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  goalEditBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  goalEditBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  goalInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  goalTextInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  goalCurrencySuffix: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  goalBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  goalTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  goalFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  goalPctText: {
+    fontSize: 12,
+    fontWeight: '800',
+    minWidth: 36,
+    textAlign: 'right',
   },
 });

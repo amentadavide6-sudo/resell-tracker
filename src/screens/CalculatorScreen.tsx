@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  Vibration,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -55,6 +56,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
   // Fee override state (editable for any chosen platform)
   const [feePercent, setFeePercent] = useState<string>('0');
   const [feeFixed, setFeeFixed] = useState<string>('0');
+  const [showFeeEditor, setShowFeeEditor] = useState<boolean>(false);
+  const [showExtraCosts, setShowExtraCosts] = useState<boolean>(false);
 
   // Custom platform form state
   const [customName, setCustomName] = useState<string>('');
@@ -71,6 +74,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
 
   const handleSelectPlatform = useCallback(
     (id: PlatformId) => {
+      Vibration.vibrate(10);
       setPlatformId(id);
       if (id !== 'custom') {
         const target = availablePlatforms.find((p) => p.id === id) || PLATFORMS[0];
@@ -215,6 +219,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
   };
 
   const handleSaveToInventory = () => {
+    Vibration.vibrate(12);
     setIsAddModalOpen(true);
   };
 
@@ -275,26 +280,40 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
             }}
           />
 
-          {/* On-the-fly Platform Fee Adjustment Card (for standard or saved platforms) */}
+          {/* Hero Profit Card — Immediately visible at top */}
+          <View style={styles.section}>
+            <FeeBreakdownCard result={result} platform={selectedPlatform} />
+          </View>
+
+          {/* Compact Collapsible Platform Fee Pill (for standard or saved platforms) */}
           {platformId !== 'custom' && (
             <View
               style={[
-                styles.feeOverrideCard,
+                styles.feePillCard,
                 {
-                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                  borderColor: isFeeModified ? '#F59E0B' : (isDark ? '#334155' : '#E2E8F0'),
+                  backgroundColor: isDark ? '#161F30' : '#FFFFFF',
+                  borderColor: isFeeModified ? '#F59E0B' : colors.cardBorder,
                 },
               ]}
             >
-              <View style={styles.feeOverrideHeader}>
-                <View style={styles.feeOverrideTitleRow}>
+              <TouchableOpacity
+                style={styles.feePillHeader}
+                onPress={() => setShowFeeEditor((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <View style={styles.feePillLeft}>
                   <Ionicons
                     name={isFeeModified ? 'flash' : 'pricetag-outline'}
-                    size={15}
+                    size={14}
                     color={isFeeModified ? '#F59E0B' : colors.primary}
                   />
-                  <Text style={[styles.feeOverrideTitle, { color: colors.textPrimary }]}>
-                    {strings.calculator.platformFeeTitle} ({selectedPlatform.name})
+                  <Text
+                    style={[styles.feePillText, { color: colors.textPrimary }]}
+                    numberOfLines={1}
+                  >
+                    {selectedPlatform.name}: {feePercent || '0'}% +{' '}
+                    {(parseFloat(feeFixed.replace(',', '.')) || 0).toFixed(2)}
+                    {currencySymbol}
                   </Text>
                   {isFeeModified && (
                     <View style={styles.feeModifiedBadge}>
@@ -305,54 +324,71 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                   )}
                 </View>
 
-                {isFeeModified && (
-                  <TouchableOpacity
-                    onPress={() => {
-                      setFeePercent(selectedPlatform.sellerFeePercent.toString());
-                      setFeeFixed(selectedPlatform.sellerFixedFee.toString());
-                    }}
-                    style={[
-                      styles.resetFeeBtn,
-                      { backgroundColor: isDark ? '#312E81' : '#EEF2FF' },
-                    ]}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="refresh" size={11} color={colors.primary} style={{ marginRight: 3 }} />
-                    <Text style={[styles.resetFeeBtnText, { color: colors.primary }]}>
-                      {strings.calculator.resetFeeToDefault}
+                <View style={styles.feePillRight}>
+                  <Text style={[styles.feeEditLabel, { color: colors.primary }]}>
+                    {strings.calculator.editFees}
+                  </Text>
+                  <Ionicons
+                    name={showFeeEditor ? 'chevron-up' : 'create-outline'}
+                    size={14}
+                    color={colors.primary}
+                  />
+                </View>
+              </TouchableOpacity>
+
+              {showFeeEditor && (
+                <View style={[styles.feeEditorBody, { borderTopColor: colors.cardBorder }]}>
+                  <View style={styles.feeEditorSubRow}>
+                    <Text style={[styles.feeOverrideSubtitle, { color: colors.textSecondary, flex: 1, marginBottom: 0 }]}>
+                      {isFeeModified
+                        ? strings.calculator.feeModifiedDesc
+                            .replace('{defaultPct}', selectedPlatform.sellerFeePercent.toString())
+                            .replace('{defaultFix}€', `${selectedPlatform.sellerFixedFee.toFixed(2)}${currencySymbol}`)
+                            .replace('{defaultFix}', `${selectedPlatform.sellerFixedFee.toFixed(2)}${currencySymbol}`)
+                        : strings.calculator.platformFeeSubtitle}
                     </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
 
-              <Text style={[styles.feeOverrideSubtitle, { color: colors.textSecondary }]}>
-                {isFeeModified
-                  ? strings.calculator.feeModifiedDesc
-                      .replace('{defaultPct}', selectedPlatform.sellerFeePercent.toString())
-                      .replace('{defaultFix}€', `${selectedPlatform.sellerFixedFee.toFixed(2)}${currencySymbol}`)
-                      .replace('{defaultFix}', `${selectedPlatform.sellerFixedFee.toFixed(2)}${currencySymbol}`)
-                  : strings.calculator.platformFeeSubtitle}
-              </Text>
+                    {isFeeModified && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setFeePercent(selectedPlatform.sellerFeePercent.toString());
+                          setFeeFixed(selectedPlatform.sellerFixedFee.toString());
+                        }}
+                        style={[
+                          styles.resetFeeBtn,
+                          { backgroundColor: isDark ? '#312E81' : '#EEF2FF' },
+                        ]}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="refresh" size={11} color={colors.primary} style={{ marginRight: 3 }} />
+                        <Text style={[styles.resetFeeBtnText, { color: colors.primary }]}>
+                          {strings.calculator.resetFeeToDefault}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
 
-              <View style={styles.row}>
-                <View style={styles.col}>
-                  <CustomInput
-                    label={strings.calculator.customFeePercent}
-                    value={feePercent}
-                    onChangeValue={setFeePercent}
-                    placeholder={selectedPlatform.sellerFeePercent.toString()}
-                    prefix="%"
-                  />
+                  <View style={[styles.row, { marginTop: 10 }]}>
+                    <View style={styles.col}>
+                      <CustomInput
+                        label={strings.calculator.customFeePercent}
+                        value={feePercent}
+                        onChangeValue={setFeePercent}
+                        placeholder={selectedPlatform.sellerFeePercent.toString()}
+                        prefix="%"
+                      />
+                    </View>
+                    <View style={styles.col}>
+                      <CustomInput
+                        label={`${strings.calculator.customFixedFee} (${currencySymbol})`}
+                        value={feeFixed}
+                        onChangeValue={setFeeFixed}
+                        placeholder={selectedPlatform.sellerFixedFee.toString()}
+                      />
+                    </View>
+                  </View>
                 </View>
-                <View style={styles.col}>
-                  <CustomInput
-                    label={`${strings.calculator.customFixedFee} (${currencySymbol})`}
-                    value={feeFixed}
-                    onChangeValue={setFeeFixed}
-                    placeholder={selectedPlatform.sellerFixedFee.toString()}
-                  />
-                </View>
-              </View>
+              )}
             </View>
           )}
 
@@ -448,35 +484,22 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
             </View>
           )}
 
-          {/* Visual Profit Card */}
-          <View style={styles.section}>
-            <FeeBreakdownCard result={result} platform={selectedPlatform} />
-          </View>
-
-          {/* Inputs Section */}
-          <View style={styles.inputsSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionHeading, { color: colors.textSecondary }]}>
-                {strings.calculator.transactionData}
-              </Text>
-              <TouchableOpacity
-                onPress={handleReset}
-                style={[styles.resetLink, isDark && { backgroundColor: '#1E293B' }]}
-                activeOpacity={0.6}
-              >
-                <Ionicons name="refresh" size={13} color={colors.primary} style={{ marginRight: 4 }} />
-                <Text style={[styles.resetLinkText, { color: colors.primary }]}>
-                  {strings.calculator.resetFields}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
+          {/* Unified Fintech Core Input Card */}
+          <View
+            style={[
+              styles.coreInputCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.cardBorder,
+              },
+            ]}
+          >
             {/* Standard vs Reverse Mode Toggle */}
             <View
               style={[
                 styles.modeToggleRow,
                 {
-                  backgroundColor: isDark ? '#161F30' : '#F1F5F9',
+                  backgroundColor: isDark ? '#0B0F19' : '#F1F5F9',
                   borderColor: colors.cardBorder,
                 },
               ]}
@@ -486,7 +509,10 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                   styles.modeToggleBtn,
                   calcMode === 'standard' && { backgroundColor: colors.primary },
                 ]}
-                onPress={() => setCalcMode('standard')}
+                onPress={() => {
+                  Vibration.vibrate(10);
+                  setCalcMode('standard');
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -503,7 +529,10 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                   styles.modeToggleBtn,
                   calcMode === 'reverse' && { backgroundColor: colors.primary },
                 ]}
-                onPress={() => setCalcMode('reverse')}
+                onPress={() => {
+                  Vibration.vibrate(10);
+                  setCalcMode('reverse');
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -517,127 +546,174 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
               </TouchableOpacity>
             </View>
 
-            {calcMode === 'standard' ? (
-              <CustomInput
-                label={strings.calculator.sellingPriceLabel}
-                subtitle={strings.calculator.sellingPriceSubtitle}
-                value={sellingPrice}
-                onChangeValue={setSellingPrice}
-                quickAddAmounts={[5, 10, 20]}
-              />
-            ) : (
-              <>
-                <CustomInput
-                  label={strings.calculator.targetProfitLabel}
-                  subtitle={strings.calculator.targetProfitSubtitle}
-                  value={desiredNetProfit}
-                  onChangeValue={setDesiredNetProfit}
-                  quickAddAmounts={[5, 10, 20]}
-                />
-                <View
-                  style={[
-                    styles.recommendedBox,
-                    {
-                      backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF',
-                      borderColor: colors.primary,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.recommendedLabel, { color: colors.textSecondary }]}>
-                      {strings.calculator.recommendedPriceLabel}
-                    </Text>
-                    <Text style={[styles.recommendedPrice, { color: colors.primary }]}>
-                      {formatCurrency(calculationInput.sellingPrice, currencySymbol)}
-                    </Text>
-                  </View>
-                  <Ionicons name="pricetag" size={24} color={colors.primary} />
+            {/* Reverse Mode Recommended Price Highlight */}
+            {calcMode === 'reverse' && (
+              <View
+                style={[
+                  styles.recommendedBox,
+                  {
+                    backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF',
+                    borderColor: colors.primary,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.recommendedLabel, { color: colors.textSecondary }]}>
+                    {strings.calculator.recommendedPriceLabel}
+                  </Text>
+                  <Text style={[styles.recommendedPrice, { color: colors.primary }]}>
+                    {formatCurrency(calculationInput.sellingPrice, currencySymbol)}
+                  </Text>
                 </View>
-              </>
+                <Ionicons name="pricetag" size={22} color={colors.primary} />
+              </View>
             )}
 
-            <CustomInput
-              label={strings.calculator.purchaseCostLabel}
-              subtitle={strings.calculator.purchaseCostSubtitle}
-              value={purchaseCost}
-              onChangeValue={setPurchaseCost}
-              quickAddAmounts={[1, 5, 10]}
-            />
-
-            {/* Two-column layout for shipping and packaging */}
+            {/* Primary Side-by-Side Inputs */}
             <View style={styles.row}>
               <View style={styles.col}>
-                <CustomInput
-                  label={strings.calculator.shippingLabel}
-                  subtitle={strings.calculator.shippingSubtitle}
-                  value={sellerShippingCost}
-                  onChangeValue={setSellerShippingCost}
-                />
+                {calcMode === 'standard' ? (
+                  <CustomInput
+                    label={strings.calculator.sellingPriceLabel}
+                    value={sellingPrice}
+                    onChangeValue={setSellingPrice}
+                    quickAddAmounts={[5, 10, 20]}
+                  />
+                ) : (
+                  <CustomInput
+                    label={strings.calculator.targetProfitLabel}
+                    value={desiredNetProfit}
+                    onChangeValue={setDesiredNetProfit}
+                    quickAddAmounts={[5, 10, 20]}
+                  />
+                )}
               </View>
               <View style={styles.col}>
                 <CustomInput
-                  label={strings.calculator.packagingLabel}
-                  subtitle={strings.calculator.packagingSubtitle}
-                  value={packagingCost}
-                  onChangeValue={setPackagingCost}
+                  label={strings.calculator.purchaseCostLabel}
+                  value={purchaseCost}
+                  onChangeValue={setPurchaseCost}
+                  quickAddAmounts={[1, 5, 10]}
                 />
               </View>
             </View>
 
-            {/* Quick Shipping Presets (Only displayed for Italian) */}
-            {language === 'it' && (
-              <View style={styles.shippingPresetsSection}>
-                <Text style={[styles.shippingPresetsLabel, { color: colors.textSecondary }]}>
-                  {strings.calculator.presetsTitle}
+            {/* Collapsible Extra Costs Strip (Shipping & Packaging) */}
+            <TouchableOpacity
+              style={[styles.extraCostsToggle, { borderTopColor: colors.cardBorder }]}
+              onPress={() => setShowExtraCosts((prev) => !prev)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.extraCostsSummary, { color: colors.textSecondary }]} numberOfLines={1}>
+                {strings.calculator.shippingLabel}: {formatCurrency(parseFloat(sellerShippingCost.replace(',', '.')) || 0, currencySymbol)} •{' '}
+                {strings.calculator.packagingLabel}: {formatCurrency(parseFloat(packagingCost.replace(',', '.')) || 0, currencySymbol)}
+              </Text>
+              <View style={styles.extraCostsRight}>
+                <Text style={[styles.extraCostsBtnText, { color: colors.primary }]}>
+                  {strings.calculator.extraCosts}
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.shippingPresetsScroll}
-                >
-                  {SHIPPING_PRESETS.map((preset) => {
-                    const isSelected =
-                      parseFloat(sellerShippingCost.replace(',', '.')) === preset.cost;
-                    return (
-                      <TouchableOpacity
-                        key={preset.id}
-                        style={[
-                          styles.shippingPresetChip,
-                          { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
-                          isSelected && {
-                            backgroundColor: isDark ? '#312E81' : '#EEF2FF',
-                            borderColor: '#6366F1',
-                          },
-                        ]}
-                        onPress={() => setSellerShippingCost(preset.cost === 0 ? '0' : preset.cost.toFixed(2))}
-                        activeOpacity={0.7}
-                      >
-                        <Text
-                          style={[
-                            styles.shippingPresetChipText,
-                            { color: isDark ? '#94A3B8' : '#475569' },
-                            isSelected && { color: '#6366F1', fontWeight: '800' },
-                          ]}
-                        >
-                          {getPresetLabel(preset.id, preset.label)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                <Ionicons
+                  name={showExtraCosts ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={colors.primary}
+                />
+              </View>
+            </TouchableOpacity>
+
+            {showExtraCosts && (
+              <View style={styles.extraCostsBody}>
+                <View style={styles.row}>
+                  <View style={styles.col}>
+                    <CustomInput
+                      label={strings.calculator.shippingLabel}
+                      value={sellerShippingCost}
+                      onChangeValue={setSellerShippingCost}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <CustomInput
+                      label={strings.calculator.packagingLabel}
+                      value={packagingCost}
+                      onChangeValue={setPackagingCost}
+                    />
+                  </View>
+                </View>
+
+                {/* Quick Shipping Presets (Only displayed for Italian) */}
+                {language === 'it' && (
+                  <View style={styles.shippingPresetsSection}>
+                    <Text style={[styles.shippingPresetsLabel, { color: colors.textSecondary }]}>
+                      {strings.calculator.presetsTitle}
+                    </Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.shippingPresetsScroll}
+                    >
+                      {SHIPPING_PRESETS.map((preset) => {
+                        const isSelected =
+                          parseFloat(sellerShippingCost.replace(',', '.')) === preset.cost;
+                        return (
+                          <TouchableOpacity
+                            key={preset.id}
+                            style={[
+                              styles.shippingPresetChip,
+                              { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
+                              isSelected && {
+                                backgroundColor: isDark ? '#312E81' : '#EEF2FF',
+                                borderColor: '#6366F1',
+                              },
+                            ]}
+                            onPress={() => setSellerShippingCost(preset.cost === 0 ? '0' : preset.cost.toFixed(2))}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.shippingPresetChipText,
+                                { color: isDark ? '#94A3B8' : '#475569' },
+                                isSelected && { color: '#6366F1', fontWeight: '800' },
+                              ]}
+                            >
+                              {getPresetLabel(preset.id, preset.label)}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
               </View>
             )}
           </View>
 
-          {/* Action Button: Save to Inventory */}
-          <TouchableOpacity
-            style={styles.saveBtn}
-            onPress={handleSaveToInventory}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.saveBtnText}>{strings.calculator.saveToInventory}</Text>
-          </TouchableOpacity>
+          {/* Action Row: Save to Inventory + Quick Reset */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[styles.saveBtn, { backgroundColor: colors.primary, flex: 1, marginHorizontal: 0 }]}
+              onPress={handleSaveToInventory}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text style={styles.saveBtnText}>{strings.calculator.saveToInventory}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.resetIconBtn,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.cardBorder,
+                },
+              ]}
+              onPress={() => {
+                Vibration.vibrate(10);
+                handleReset();
+              }}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="refresh" size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -990,5 +1066,105 @@ const styles = StyleSheet.create({
   recommendedPrice: {
     fontSize: 22,
     fontWeight: '900',
+  },
+  feePillCard: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  feePillHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  feePillLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  feePillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  feePillRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  feeEditLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  feeEditorBody: {
+    borderTopWidth: 1,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  feeEditorSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  coreInputCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  extraCostsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    paddingTop: 11,
+    marginTop: 4,
+    gap: 8,
+  },
+  extraCostsSummary: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  extraCostsRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  extraCostsBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  extraCostsBody: {
+    marginTop: 12,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  resetIconBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

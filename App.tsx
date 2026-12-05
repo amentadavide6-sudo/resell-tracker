@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Vibration } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -93,100 +93,62 @@ function MainApp() {
         onUpgradePress={() => setProModalVisible(true)}
       />
 
-      {/* Bottom Tab Bar with exact bottom safe area inset */}
+      {/* Bottom Tab Bar with Material You active pill & exact bottom safe area inset */}
       <View
         style={[
           styles.tabBar,
           {
             backgroundColor: colors.tabBarBg,
             borderTopColor: colors.tabBarBorder,
-            paddingBottom: Math.max(insets.bottom, 12),
+            paddingBottom: Math.max(insets.bottom, 10),
           },
         ]}
       >
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => setActiveTab('calculator')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={activeTab === 'calculator' ? 'calculator' : 'calculator-outline'}
-            size={22}
-            color={activeTab === 'calculator' ? colors.primary : inactiveTabColor}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: activeTab === 'calculator' ? colors.primary : inactiveTabColor },
-              activeTab === 'calculator' && styles.tabLabelActive,
-            ]}
-          >
-            {strings.tabs.calculator}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => setActiveTab('inventory')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={activeTab === 'inventory' ? 'pricetags' : 'pricetags-outline'}
-            size={22}
-            color={activeTab === 'inventory' ? colors.primary : inactiveTabColor}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: activeTab === 'inventory' ? colors.primary : inactiveTabColor },
-              activeTab === 'inventory' && styles.tabLabelActive,
-            ]}
-          >
-            {strings.tabs.inventory}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => setActiveTab('stats')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={activeTab === 'stats' ? 'bar-chart' : 'bar-chart-outline'}
-            size={22}
-            color={activeTab === 'stats' ? colors.primary : inactiveTabColor}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: activeTab === 'stats' ? colors.primary : inactiveTabColor },
-              activeTab === 'stats' && styles.tabLabelActive,
-            ]}
-          >
-            {strings.tabs.stats}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => setActiveTab('settings')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name={activeTab === 'settings' ? 'help-circle' : 'help-circle-outline'}
-            size={22}
-            color={activeTab === 'settings' ? colors.primary : inactiveTabColor}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: activeTab === 'settings' ? colors.primary : inactiveTabColor },
-              activeTab === 'settings' && styles.tabLabelActive,
-            ]}
-          >
-            {strings.tabs.settings}
-          </Text>
-        </TouchableOpacity>
+        {(
+          [
+            { id: 'calculator', label: strings.tabs.calculator, activeIcon: 'calculator', inactiveIcon: 'calculator-outline' },
+            { id: 'inventory', label: strings.tabs.inventory, activeIcon: 'pricetags', inactiveIcon: 'pricetags-outline' },
+            { id: 'stats', label: strings.tabs.stats, activeIcon: 'bar-chart', inactiveIcon: 'bar-chart-outline' },
+            { id: 'settings', label: strings.tabs.settings, activeIcon: 'settings', inactiveIcon: 'settings-outline' },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              style={styles.tabItem}
+              onPress={() => {
+                if (activeTab !== tab.id) {
+                  Vibration.vibrate(10);
+                  setActiveTab(tab.id);
+                }
+              }}
+              activeOpacity={0.75}
+            >
+              <View
+                style={[
+                  styles.tabIconPill,
+                  isActive && { backgroundColor: colors.primaryBg },
+                ]}
+              >
+                <Ionicons
+                  name={isActive ? tab.activeIcon : tab.inactiveIcon}
+                  size={20}
+                  color={isActive ? colors.primary : inactiveTabColor}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: isActive ? colors.primary : inactiveTabColor },
+                  isActive && styles.tabLabelActive,
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Pro Modal */}
@@ -239,7 +201,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
+  },
+  tabIconPill: {
+    width: 52,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
     fontSize: 11,

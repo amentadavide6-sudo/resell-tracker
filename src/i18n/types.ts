@@ -90,6 +90,8 @@ export interface TranslationDictionary {
     targetProfitLabel: string;
     targetProfitSubtitle: string;
     recommendedPriceLabel: string;
+    editFees: string;
+    extraCosts: string;
     customPlatformTitle: string;
     customPlatformDesc: string;
     customNameLabel: string;
@@ -178,6 +180,8 @@ export interface TranslationDictionary {
     sortRecent: string;
     sortOldest: string;
     sortTopProfit: string;
+    duplicateBtn: string;
+    duplicateSuccess: string;
     itemsActive: string;
     idleCapital: string;
     expectedProfit: string;
@@ -225,6 +229,11 @@ export interface TranslationDictionary {
     exportCsvProLimitMsg: string;
     exportCsvFirstFreeSuccessTitle: string;
     exportCsvFirstFreeSuccessMsg: string;
+    monthlyGoalTitle: string;
+    monthlyGoalSubtitle: string;
+    monthlyGoalReached: string;
+    monthlyGoalEdit: string;
+    monthlyGoalSave: string;
     proFeature: string;
     salesHistory: string;
     noSalesYet: string;

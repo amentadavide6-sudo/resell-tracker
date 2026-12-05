@@ -8,6 +8,7 @@ import {
   Image,
   TextInput,
   ScrollView,
+  Vibration,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,7 @@ import { SocialProofModal } from '../components/SocialProofModal';
 import { ConfettiCannon } from '../components/ConfettiCannon';
 import {
   getAllInventoryItems,
+  insertInventoryItem,
   deleteInventoryItem,
   markItemAsSold,
   updateItemStatus,
@@ -179,6 +181,61 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
       potentialProfit,
     };
   }, [items]);
+
+  const handleDuplicate = (item: InventoryItem) => {
+    if (!canAddMoreItems(totalDbCount)) {
+      setAlertConfig({
+        visible: true,
+        title: strings.inventory.freeLimitReachedTitle,
+        message: strings.inventory.freeLimitReachedDesc.replace('{limit}', FREE_TIER_ITEM_LIMIT.toString()),
+        icon: 'warning',
+        iconColor: '#F59E0B',
+        iconBgColor: '#FEF3C7',
+        buttons: [
+          { text: strings.calculator.later, style: 'cancel' },
+          {
+            text: strings.inventory.passToPro,
+            onPress: () => {
+              if (onOpenProModal) onOpenProModal();
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    try {
+      Vibration.vibrate(10);
+      insertInventoryItem({
+        title: item.title,
+        platformId: item.platformId,
+        platforms: item.platforms,
+        customFees: item.customFees,
+        quantity: 1,
+        purchaseCost: item.purchaseCost,
+        targetSellingPrice: item.targetSellingPrice,
+        actualSellingPrice: undefined,
+        sellerShippingCost: item.sellerShippingCost,
+        packagingCost: item.packagingCost,
+        status: 'listed',
+        photoUri: item.photoUri,
+        notes: item.notes,
+        createdAt: new Date().toISOString(),
+        soldAt: undefined,
+      });
+      loadData();
+      setAlertConfig({
+        visible: true,
+        title: strings.inventory.duplicateBtn,
+        message: strings.inventory.duplicateSuccess,
+        icon: 'checkmark-circle',
+        iconColor: '#10B981',
+        iconBgColor: '#D1FAE5',
+      });
+    } catch (err) {
+      console.error('Error duplicating item:', err);
+    }
+  };
 
   const handleDelete = (item: InventoryItem) => {
     if (!item.id) return;
@@ -469,6 +526,16 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
                 <Text style={[styles.soldActionBtnText, isFrozen && { color: '#D97706' }]}>
                   {isFrozen ? strings.inventory.unlockPro : strings.inventory.markSold}
                 </Text>
+              </TouchableOpacity>
+            )}
+
+            {item.id && (
+              <TouchableOpacity
+                style={styles.deleteActionBtn}
+                onPress={() => handleDuplicate(item)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="copy-outline" size={16} color={colors.primary} />
               </TouchableOpacity>
             )}
 
