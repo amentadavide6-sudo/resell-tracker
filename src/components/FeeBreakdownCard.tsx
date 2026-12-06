@@ -158,7 +158,9 @@ export const FeeBreakdownCard: React.FC<FeeBreakdownCardProps> = ({
               {isProfit && (
                 <View style={styles.legendItem}>
                   <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-                  <Text style={styles.legendText}>{strings.calculator.netProfit}</Text>
+                  <Text style={[styles.legendText, { textTransform: 'capitalize' }]}>
+                    {strings.calculator.netProfit.toLowerCase()}
+                  </Text>
                 </View>
               )}
             </View>

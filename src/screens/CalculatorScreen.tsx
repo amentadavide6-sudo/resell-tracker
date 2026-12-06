@@ -590,7 +590,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
               </View>
               <View style={styles.col}>
                 <CustomInput
-                  label={strings.calculator.purchaseCostLabel}
+                  label={strings.calculator.purchaseCostLabel.replace(/\s*\(.*?\)\s*/g, '')}
                   value={purchaseCost}
                   onChangeValue={setPurchaseCost}
                   quickAddAmounts={[1, 5, 10]}
@@ -987,11 +987,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   saveBtn: {
-    marginHorizontal: 16,
-    marginTop: 18,
+    height: 52,
     backgroundColor: '#0F172A',
     borderRadius: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
