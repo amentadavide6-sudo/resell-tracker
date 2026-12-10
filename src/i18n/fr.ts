@@ -357,6 +357,22 @@ export const fr: TranslationDictionary = {
         question: 'Comment transférer mes données sur un nouveau smartphone ?',
         answer: 'Appuyez sur "Sauvegarder les Données" ci-dessous et enregistrez le fichier sur Google Drive ou par email. Sur votre nouvel appareil, appuyez sur "Restaurer" pour tout retrouver en 2 secondes.',
       },
+      {
+        question: 'Comment fonctionnent Deal Lab et le Scanner Code-barres/ISBN ?',
+        answer: 'Dans Deal Lab, scannez un code ISBN ou code-barres (livres, jeux, LEGO) ou sélectionnez une marque pour obtenir une estimation indicative, l\'offre max conseillée et 3 annonces SEO prêtes à copier. Touchez "eBay Sold" ou "Vinted" pour vérifier les vrais prix en 1 clic.',
+      },
+      {
+        question: 'Qu\'est-ce que le Mode Inversé et la différence Marge % vs ROI % ?',
+        answer: 'Passez en mode "Bénéfice → Prix" dans le Calculateur : indiquez votre gain net souhaité et l\'app calcule le prix de vente exact incluant les frais. La Marge % porte sur le prix de vente, tandis que le ROI % mesure le rendement de votre coût d\'achat.',
+      },
+      {
+        question: 'Que comprend ResellTracker Pro et que se passe-t-il si je résilie ?',
+        answer: 'Pro débloque un dressing illimité (15 articles max en Gratuit), Deal Lab illimité, exports Excel/CSV illimités, thèmes VIP et 2x XP. En cas de résiliation sur Google Play, vous restez Pro jusqu\'à la fin du mois et ne perdez jamais vos données.',
+      },
+      {
+        question: 'Comment fonctionne le Moniteur Fiscal (DAC7 / HMRC / 1099-K) ?',
+        answer: 'Dans Statistiques, l\'app suit vos ventes et recettes annuelles par rapport aux seuils de déclaration des plateformes (30 ventes ou 2 000 € pour la directive européenne DAC7). Modifiable à tout moment dans Paramètres → Moniteur Fiscal.',
+      },
     ],
   },
   gamification: {
@@ -758,5 +774,9 @@ export const fr: TranslationDictionary = {
     barcodePermDesc: 'Autorisez la caméra pour scanner instantanément les codes ISBN et codes-barres.',
     barcodeGrantBtn: 'Autoriser Caméra',
     barcodeNotFoundMsg: 'Code {code} scanné ! Touchez eBay Sold ou Google pour vérifier les prix.',
+    priceEstimatedBadge: 'Estimation indicative · Vérifier sur eBay Sold',
+    priceVerifiedBadge: 'Prix vérifié',
+    optionalDetailsToggle: 'Détails optionnels (modèle, taille, plateforme)',
+    costPlaceholderOwned: '0 (si déjà à vous)',
   },
 };

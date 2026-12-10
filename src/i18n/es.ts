@@ -357,6 +357,22 @@ export const es: TranslationDictionary = {
         question: '¿Cómo paso mis datos a un móvil nuevo?',
         answer: 'Toca en "Hacer Copia de Seguridad" abajo y guarda el archivo en Google Drive o envíatelo por email. En el móvil nuevo pulsa "Restaurar Copia" y listo en 2 segundos.',
       },
+      {
+        question: '¿Cómo funciona Deal Lab y el Escáner Barcode/ISBN?',
+        answer: 'En Deal Lab puedes escanear códigos ISBN o de barras (libros, videojuegos, LEGO) o elegir marca y categoría para obtener una estimación orientativa, oferta máxima recomendada y 3 anuncios SEO listos. Toca "eBay Sold" o "Vinted" para verificar precios reales en 1 toque.',
+      },
+      {
+        question: '¿Qué es el Modo Inverso y la diferencia entre Margen % y ROI %?',
+        answer: 'En la Calculadora cambia a "Beneficio → Precio": indica cuánto quieres ganar neto y la app calcula el precio exacto de venta cubriendo todas las comisiones. El Margen % mide el beneficio sobre la venta; el ROI % mide la rentabilidad sobre tu inversión inicial.',
+      },
+      {
+        question: '¿Qué incluye ResellTracker Pro y qué pasa si cancelo el plan mensual?',
+        answer: 'Pro desbloquea inventario ilimitado (Gratis hasta 15 artículos), Deal Lab ilimitado, exportación Excel/CSV ilimitada, temas VIP y 2x XP. Si cancelas en Google Play, conservas Pro hasta fin de mes y nunca pierdes tus datos.',
+      },
+      {
+        question: '¿Cómo funciona el Monitor Fiscal (DAC7 / HMRC / 1099-K)?',
+        answer: 'En Estadísticas la app controla tus ventas e ingresos anuales frente a los umbrales de notificación de las plataformas (30 ventas o 2.000 € en la UE con DAC7). Puedes cambiar o desactivar el régimen en Ajustes → Monitor Fiscal.',
+      },
     ],
   },
   gamification: {
@@ -758,5 +774,9 @@ export const es: TranslationDictionary = {
     barcodePermDesc: 'Permite el acceso a la cámara para escanear códigos ISBN y de barras al instante.',
     barcodeGrantBtn: 'Permitir Cámara',
     barcodeNotFoundMsg: '¡Código {code} leído! Toca eBay Sold o Google para ver precios reales.',
+    priceEstimatedBadge: 'Estimación orientativa · Ver en eBay Sold',
+    priceVerifiedBadge: 'Precio verificado',
+    optionalDetailsToggle: 'Detalles opcionales (modelo, talla, plataforma)',
+    costPlaceholderOwned: '0 (si ya es tuyo)',
   },
 };

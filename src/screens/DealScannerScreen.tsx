@@ -81,8 +81,9 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
   const [modelDetail, setModelDetail] = useState<string>('');
   const [category, setCategory] = useState<ItemCategoryId>('jacket');
   const [condition, setCondition] = useState<ItemConditionId>('good');
-  const [askingPriceStr, setAskingPriceStr] = useState<string>('12');
+  const [askingPriceStr, setAskingPriceStr] = useState<string>('');
   const [resaleOverrideStr, setResaleOverrideStr] = useState<string>('');
+  const [priceVerified, setPriceVerified] = useState<boolean>(false);
   const [size, setSize] = useState<string>('');
   const [color, setColor] = useState<string>('');
   const [platformId, setPlatformId] = useState<PlatformId>('vinted');
@@ -96,6 +97,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
   const [history, setHistory] = useState<DealHistoryEntry[]>(() => getRecentDealHistory());
   const [barcodeModalVisible, setBarcodeModalVisible] = useState<boolean>(false);
   const [recognizedItem, setRecognizedItem] = useState<BarcodeLookupResult | null>(null);
+  const [showOptionalDetails, setShowOptionalDetails] = useState<boolean>(false);
 
   const scrollRef = useRef<any>(null);
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -137,8 +139,9 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
     setPhotoUri(null);
     setBrandQuery('');
     setModelDetail('');
-    setAskingPriceStr('12');
+    setAskingPriceStr('');
     setResaleOverrideStr('');
+    setPriceVerified(false);
     setSize('');
     setColor('');
     setEvaluation(null);
@@ -193,8 +196,9 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
   };
 
   const runInstantRecalc = (overridePrice: number) => {
-    const safePrice = Math.max(5, Math.round(overridePrice));
+    const safePrice = Math.max(2, Math.round(overridePrice));
     setResaleOverrideStr(String(safePrice));
+    setPriceVerified(true);
     const parsedCost = parseFloat(askingPriceStr.replace(',', '.')) || 0;
     const input = {
       brandQuery: brandQuery.trim() || 'Vintage',
@@ -277,6 +281,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
 
       const evalResult = evaluateDeal(input);
       const generated = generateSmartListings(input, evalResult, language);
+      setPriceVerified(parsedOverride > 0);
 
       if (!isProUser() && !isSameItemRecheck) {
         incrementDailyScanCount();
@@ -326,6 +331,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
     }
     const overridePrice = res.estimatedPrice && res.estimatedPrice > 0 ? res.estimatedPrice : undefined;
     setResaleOverrideStr(overridePrice ? String(overridePrice) : '');
+    setPriceVerified(Boolean(res.priceIsVerified));
 
     const parsedCost = parseFloat(askingPriceStr.replace(',', '.')) || 0;
     const input = {
@@ -781,24 +787,8 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
             })}
           </ScrollView>
 
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                borderColor: colors.cardBorder,
-                color: colors.textPrimary,
-                marginTop: 8,
-              },
-            ]}
-            placeholder={ds.modelPlaceholder}
-            placeholderTextColor={colors.textMuted}
-            value={modelDetail}
-            onChangeText={setModelDetail}
-          />
-
           {/* Category Selector */}
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 14 }]}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 12 }]}>
             {ds.categoryLabel}
           </Text>
           <ScrollView
@@ -847,167 +837,244 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
             })}
           </ScrollView>
 
-          {/* Condition Pills */}
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 14 }]}>
-            {ds.conditionLabel}
-          </Text>
-          <View style={styles.conditionRow}>
-            {conditions.map((cond) => {
-              const active = condition === cond.id;
-              return (
+          {/* Asking Price (Cost) with quick chips */}
+          <View style={{ marginTop: 12 }}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+              {ds.askingPriceLabel}
+            </Text>
+            <View
+              style={[
+                styles.priceBox,
+                {
+                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                  borderColor: colors.cardBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.currencySign, { color: colors.textMuted }]}>{symbol}</Text>
+              <TextInput
+                style={[styles.priceInput, { color: colors.textPrimary }]}
+                keyboardType="decimal-pad"
+                value={askingPriceStr}
+                onChangeText={setAskingPriceStr}
+                placeholder={ds.costPlaceholderOwned}
+                placeholderTextColor={colors.textMuted}
+              />
+              {askingPriceStr.length > 0 && (
+                <TouchableOpacity onPress={() => setAskingPriceStr('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <View style={styles.quickCostRow}>
+              {[5, 10, 20, 30].map((amt) => (
                 <TouchableOpacity
-                  key={cond.id}
+                  key={amt}
                   style={[
-                    styles.conditionPill,
-                    {
-                      backgroundColor: active
-                        ? '#6366F1'
-                        : isDark
-                        ? '#0F172A'
-                        : '#F8FAFC',
-                      borderColor: active ? '#6366F1' : colors.cardBorder,
-                    },
+                    styles.quickCostChip,
+                    { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
                   ]}
-                  onPress={() => setCondition(cond.id)}
+                  onPress={() => {
+                    const current = parseFloat(askingPriceStr.replace(',', '.')) || 0;
+                    setAskingPriceStr(String(current + amt));
+                    triggerHaptic(8);
+                  }}
                 >
-                  <Text
-                    style={[
-                      styles.conditionText,
-                      { color: active ? '#FFFFFF' : colors.textSecondary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {cond.label}
+                  <Text style={[styles.quickCostText, { color: colors.textSecondary }]}>
+                    +{amt}{symbol}
                   </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Cost + Optional Resale Override */}
-          <View style={styles.dualRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                {ds.askingPriceLabel}
-              </Text>
-              <View
-                style={[
-                  styles.priceBox,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    borderColor: colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.currencySign, { color: colors.textMuted }]}>{symbol}</Text>
-                <TextInput
-                  style={[styles.priceInput, { color: colors.textPrimary }]}
-                  keyboardType="decimal-pad"
-                  value={askingPriceStr}
-                  onChangeText={setAskingPriceStr}
-                  placeholder="0"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
-            </View>
-
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                {ds.resaleOverrideLabel}
-              </Text>
-              <View
-                style={[
-                  styles.priceBox,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    borderColor: colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.currencySign, { color: colors.textMuted }]}>{symbol}</Text>
-                <TextInput
-                  style={[styles.priceInput, { color: colors.textPrimary }]}
-                  keyboardType="decimal-pad"
-                  value={resaleOverrideStr}
-                  onChangeText={setResaleOverrideStr}
-                  placeholder={ds.resaleOverridePlaceholder}
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
+              ))}
             </View>
           </View>
 
-          {/* Optional Size & Color for SEO listing */}
-          <View style={[styles.dualRow, { marginTop: 10 }]}>
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  flex: 1,
-                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                  borderColor: colors.cardBorder,
-                  color: colors.textPrimary,
-                },
-              ]}
-              placeholder={ds.sizePlaceholder}
-              placeholderTextColor={colors.textMuted}
-              value={size}
-              onChangeText={setSize}
-            />
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  flex: 1,
-                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                  borderColor: colors.cardBorder,
-                  color: colors.textPrimary,
-                },
-              ]}
-              placeholder={ds.colorPlaceholder}
-              placeholderTextColor={colors.textMuted}
-              value={color}
-              onChangeText={setColor}
-            />
-          </View>
-
-          {/* Platform Pills */}
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 14 }]}>
-            {ds.platformLabel}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
+          {/* Collapsible Optional Details Strip */}
+          <TouchableOpacity
+            style={[
+              styles.optionalToggleRow,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                borderColor: colors.cardBorder,
+              },
+            ]}
+            onPress={() => {
+              setShowOptionalDetails((prev) => !prev);
+              triggerHaptic(8);
+            }}
+            activeOpacity={0.75}
           >
-            {PLATFORMS.map((p) => {
-              const active = platformId === p.id;
-              return (
-                <TouchableOpacity
-                  key={p.id}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.optionalToggleTitle, { color: colors.textPrimary }]}>
+                {ds.optionalDetailsToggle}
+              </Text>
+              <Text style={[styles.optionalToggleSub, { color: colors.textMuted }]} numberOfLines={1}>
+                {(PLATFORMS.find((p) => p.id === platformId)?.name || 'Vinted')} ·{' '}
+                {(conditions.find((c) => c.id === condition)?.label || ds.condGood)}
+                {size ? ` · ${size}` : ''}
+                {color ? ` · ${color}` : ''}
+              </Text>
+            </View>
+            <Ionicons
+              name={showOptionalDetails ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+
+          {showOptionalDetails && (
+            <View style={{ marginTop: 10 }}>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                    borderColor: colors.cardBorder,
+                    color: colors.textPrimary,
+                  },
+                ]}
+                placeholder={ds.modelPlaceholder}
+                placeholderTextColor={colors.textMuted}
+                value={modelDetail}
+                onChangeText={setModelDetail}
+              />
+
+              {/* Condition Pills */}
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 12 }]}>
+                {ds.conditionLabel}
+              </Text>
+              <View style={styles.conditionRow}>
+                {conditions.map((cond) => {
+                  const active = condition === cond.id;
+                  return (
+                    <TouchableOpacity
+                      key={cond.id}
+                      style={[
+                        styles.conditionPill,
+                        {
+                          backgroundColor: active
+                            ? '#6366F1'
+                            : isDark
+                            ? '#0F172A'
+                            : '#F8FAFC',
+                          borderColor: active ? '#6366F1' : colors.cardBorder,
+                        },
+                      ]}
+                      onPress={() => setCondition(cond.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.conditionText,
+                          { color: active ? '#FFFFFF' : colors.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {cond.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Optional Resale Override + Size & Color */}
+              <View style={[styles.dualRow, { marginTop: 12 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                    {ds.resaleOverrideLabel}
+                  </Text>
+                  <View
+                    style={[
+                      styles.priceBox,
+                      {
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        borderColor: colors.cardBorder,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.currencySign, { color: colors.textMuted }]}>{symbol}</Text>
+                    <TextInput
+                      style={[styles.priceInput, { color: colors.textPrimary }]}
+                      keyboardType="decimal-pad"
+                      value={resaleOverrideStr}
+                      onChangeText={setResaleOverrideStr}
+                      placeholder={ds.resaleOverridePlaceholder}
+                      placeholderTextColor={colors.textMuted}
+                    />
+                  </View>
+                </View>
+              </View>
+
+              <View style={[styles.dualRow, { marginTop: 10 }]}>
+                <TextInput
                   style={[
-                    styles.platformPill,
+                    styles.input,
                     {
-                      backgroundColor: active
-                        ? isDark
-                          ? 'rgba(99,102,241,0.22)'
-                          : '#EEF2FF'
-                        : isDark
-                        ? '#0F172A'
-                        : '#F8FAFC',
-                      borderColor: active ? p.color : colors.cardBorder,
+                      flex: 1,
+                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                      borderColor: colors.cardBorder,
+                      color: colors.textPrimary,
                     },
                   ]}
-                  onPress={() => setPlatformId(p.id)}
-                >
-                  <View style={[styles.dot, { backgroundColor: p.color }]} />
-                  <Text style={[styles.platformText, { color: colors.textPrimary }]}>
-                    {p.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+                  placeholder={ds.sizePlaceholder}
+                  placeholderTextColor={colors.textMuted}
+                  value={size}
+                  onChangeText={setSize}
+                />
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      flex: 1,
+                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                      borderColor: colors.cardBorder,
+                      color: colors.textPrimary,
+                    },
+                  ]}
+                  placeholder={ds.colorPlaceholder}
+                  placeholderTextColor={colors.textMuted}
+                  value={color}
+                  onChangeText={setColor}
+                />
+              </View>
+
+              {/* Platform Pills */}
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary, marginTop: 12 }]}>
+                {ds.platformLabel}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {PLATFORMS.map((p) => {
+                  const active = platformId === p.id;
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={[
+                        styles.platformPill,
+                        {
+                          backgroundColor: active
+                            ? isDark
+                              ? 'rgba(99,102,241,0.22)'
+                              : '#EEF2FF'
+                            : isDark
+                            ? '#0F172A'
+                            : '#F8FAFC',
+                          borderColor: active ? p.color : colors.cardBorder,
+                        },
+                      ]}
+                      onPress={() => setPlatformId(p.id)}
+                    >
+                      <View style={[styles.dot, { backgroundColor: p.color }]} />
+                      <Text style={[styles.platformText, { color: colors.textPrimary }]}>
+                        {p.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
 
           {/* Analyze CTA */}
           <Animated.View
@@ -1175,9 +1242,14 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
                         styles.tuneBtn,
                         { backgroundColor: isDark ? '#1E293B' : '#EEF2FF' },
                       ]}
-                      onPress={() => runInstantRecalc(evaluation.recommendedPrice - 5)}
+                      onPress={() => {
+                        const step = evaluation.recommendedPrice < 20 ? 2 : 5;
+                        runInstantRecalc(evaluation.recommendedPrice - step);
+                      }}
                     >
-                      <Text style={styles.tuneBtnText}>-5</Text>
+                      <Text style={styles.tuneBtnText}>
+                        -{evaluation.recommendedPrice < 20 ? 2 : 5}
+                      </Text>
                     </TouchableOpacity>
                     <Text style={[styles.tierVal, { color: '#6366F1' }]}>
                       {formatPrice(evaluation.recommendedPrice)}
@@ -1187,9 +1259,14 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
                         styles.tuneBtn,
                         { backgroundColor: isDark ? '#1E293B' : '#EEF2FF' },
                       ]}
-                      onPress={() => runInstantRecalc(evaluation.recommendedPrice + 5)}
+                      onPress={() => {
+                        const step = evaluation.recommendedPrice < 20 ? 2 : 5;
+                        runInstantRecalc(evaluation.recommendedPrice + step);
+                      }}
                     >
-                      <Text style={styles.tuneBtnText}>+5</Text>
+                      <Text style={styles.tuneBtnText}>
+                        +{evaluation.recommendedPrice < 20 ? 2 : 5}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1207,6 +1284,45 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {/* Transparent Price Confidence Pill */}
+              <TouchableOpacity
+                style={[
+                  styles.confidenceBar,
+                  {
+                    backgroundColor: priceVerified
+                      ? isDark
+                        ? 'rgba(16,185,129,0.16)'
+                        : '#ECFDF5'
+                      : isDark
+                      ? 'rgba(245,158,11,0.16)'
+                      : '#FFFBEB',
+                  },
+                ]}
+                onPress={() => {
+                  if (!priceVerified && compLinks[0]) {
+                    Linking.openURL(compLinks[0].url);
+                  }
+                }}
+                activeOpacity={priceVerified ? 1 : 0.75}
+              >
+                <Ionicons
+                  name={priceVerified ? 'shield-checkmark' : 'information-circle-outline'}
+                  size={15}
+                  color={priceVerified ? '#10B981' : '#D97706'}
+                />
+                <Text
+                  style={[
+                    styles.confidenceText,
+                    { color: priceVerified ? '#10B981' : isDark ? '#FCD34D' : '#B45309' },
+                  ]}
+                >
+                  {priceVerified ? ds.priceVerifiedBadge : ds.priceEstimatedBadge}
+                </Text>
+                {!priceVerified && (
+                  <Ionicons name="open-outline" size={13} color={isDark ? '#FCD34D' : '#B45309'} />
+                )}
+              </TouchableOpacity>
 
               {/* Max Buy Tip */}
               <View style={styles.maxBuyBar}>
@@ -1610,6 +1726,39 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
   },
+  quickCostRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  quickCostChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  quickCostText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  optionalToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  optionalToggleTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  optionalToggleSub: {
+    fontSize: 11,
+    marginTop: 2,
+  },
   platformPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1787,7 +1936,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 12,
+    marginTop: 10,
+  },
+  confidenceBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  confidenceText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
   },
   maxBuyText: {
     flex: 1,

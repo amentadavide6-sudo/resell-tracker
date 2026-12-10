@@ -357,6 +357,22 @@ export const en: TranslationDictionary = {
         question: 'How do I transfer my data to a new phone?',
         answer: 'Tap "Backup Database" below and save the file to Google Drive or email it to yourself. On your new phone, tap "Restore from Backup" to retrieve everything in seconds.',
       },
+      {
+        question: 'How do Deal Lab and the Barcode/ISBN Scanner work?',
+        answer: 'In Deal Lab you can scan ISBN/product barcodes (books, games, LEGO, media) or pick any brand & category to get an indicative resale range, your recommended max offer, and 3 ready-to-paste SEO listings. Tap "eBay Sold" or "Vinted" to verify real sold prices in 1 tap and fine-tune with -2/+2 or -5/+5.',
+      },
+      {
+        question: 'What is Reverse Mode and how do Margin % and ROI % differ?',
+        answer: 'Switch the Home Calculator to "Profit → Price": enter your desired net profit and the app calculates the exact listing price needed to cover all fees. Margin % is profit divided by selling price, while ROI % measures the return on your initial purchase cost.',
+      },
+      {
+        question: 'What does ResellTracker Pro include and what if I cancel?',
+        answer: 'Pro unlocks unlimited inventory (Free includes up to 15 items), unlimited Deal Lab checks, unlimited Excel/CSV exports, VIP themes, and permanent 2x XP. If you cancel a monthly plan on Google Play, you keep Pro until the end of the billing cycle and never lose any data.',
+      },
+      {
+        question: 'How does the Fiscal Monitor (DAC7 / HMRC / 1099-K) work?',
+        answer: 'In Analytics, ResellTracker tracks your yearly sales count and gross revenue against marketplace reporting thresholds (EU DAC7, UK HMRC, US IRS 1099-K). You can switch or disable the fiscal regime anytime under Settings → Fiscal Monitor.',
+      },
     ],
   },
   gamification: {
@@ -758,5 +774,9 @@ export const en: TranslationDictionary = {
     barcodePermDesc: 'Allow camera access to scan ISBN book codes and product barcodes instantly.',
     barcodeGrantBtn: 'Allow Camera',
     barcodeNotFoundMsg: 'Code {code} scanned! Tap eBay Sold or Google to check live resale prices.',
+    priceEstimatedBadge: 'Indicative estimate · Check eBay Sold',
+    priceVerifiedBadge: 'Verified price',
+    optionalDetailsToggle: 'Optional details (model, size, platform)',
+    costPlaceholderOwned: '0 (if already owned)',
   },
 };

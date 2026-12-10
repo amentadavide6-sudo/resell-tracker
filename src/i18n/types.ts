@@ -686,5 +686,9 @@ export interface TranslationDictionary {
     barcodePermDesc: string;
     barcodeGrantBtn: string;
     barcodeNotFoundMsg: string;
+    priceEstimatedBadge: string;
+    priceVerifiedBadge: string;
+    optionalDetailsToggle: string;
+    costPlaceholderOwned: string;
   };
 }

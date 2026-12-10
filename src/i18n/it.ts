@@ -357,6 +357,22 @@ export const it: TranslationDictionary = {
         question: 'Come trasferisco i miei dati su un nuovo telefono?',
         answer: 'Tocca il pulsante "Esporta Backup" e salva il file sul tuo Google Drive o email. Sul nuovo telefono basterà toccare "Ripristina da Backup" per ritrovare tutto in un secondo.',
       },
+      {
+        question: 'Come funziona Deal Lab e lo Scanner Barcode/ISBN?',
+        answer: 'In Deal Lab puoi scansionare il codice a barre o ISBN di libri, manga, videogiochi e prodotti (oppure inserire brand e categoria di un capo) per avere subito una stima orientativa di rivendita, l\'offerta massima consigliata e 3 annunci SEO pronti. Tocca "eBay Sold" o "Vinted" per verificare il prezzo reale di vendita in 1 secondo e affinarlo con -2/+2 o -5/+5.',
+      },
+      {
+        question: 'Cos\'è il Calcolatore Inverso e che differenza c\'è tra Margine e ROI?',
+        answer: 'Nella Home puoi passare a "Profitto → Prezzo": inserisci quanto vuoi guadagnare netto e l\'app calcola esattamente a quanto devi mettere in vendita il capo coprendo tutte le commissioni. Il Margine % è la quota di profitto sul prezzo di vendita, mentre il ROI % misura quanto ha reso il capitale speso per acquistare il capo.',
+      },
+      {
+        question: 'Cosa include ResellTracker Pro e cosa succede se disdico il mensile?',
+        answer: 'ResellTracker Pro sblocca inventario illimitato (la Free include fino a 15 capi), Deal Lab illimitato, esportazioni Excel/CSV illimitate, temi VIP e 2x XP Booster. Se disdici il piano mensile su Google Play, resti Pro fino a fine mese e non perdi mai nessun dato: i capi oltre il 15° restano visibili e al sicuro.',
+      },
+      {
+        question: 'Come funziona il Monitor Fiscale (DAC7 / HMRC / 1099-K)?',
+        answer: 'Nella schermata Statistiche l\'app traccia automaticamente le tue vendite e il fatturato annuo rispetto alle soglie di segnalazione delle piattaforme (es. 30 vendite o 2.000 € per la direttiva europea DAC7, £1.000 per HMRC UK, $600+ per IRS 1099-K USA). Puoi scegliere o disattivare il regime fiscale da Impostazioni → Monitor Fiscale.',
+      },
     ],
   },
   gamification: {
@@ -758,5 +774,9 @@ export const it: TranslationDictionary = {
     barcodePermDesc: 'Consenti l\'accesso alla fotocamera per leggere istantaneamente codici ISBN e codici a barre.',
     barcodeGrantBtn: 'Consenti Fotocamera',
     barcodeNotFoundMsg: 'Codice {code} letto! Tocca eBay Sold o Google per vedere il prezzo reale.',
+    priceEstimatedBadge: 'Stima indicativa · Verifica su eBay Sold',
+    priceVerifiedBadge: 'Prezzo verificato',
+    optionalDetailsToggle: 'Dettagli opzionali (modello, taglia, piattaforma)',
+    costPlaceholderOwned: '0 (se è già tuo)',
   },
 };

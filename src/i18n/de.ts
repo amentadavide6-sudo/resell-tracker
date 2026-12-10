@@ -357,6 +357,22 @@ export const de: TranslationDictionary = {
         question: 'Wie übertrage ich meine Daten auf ein neues Handy?',
         answer: 'Tippen Sie auf "Datenbanksicherung Erstellen" und speichern Sie die Datei auf Google Drive oder senden Sie sie per E-Mail. Auf dem neuen Handy wählen Sie "Sicherung Wiederherstellen".',
       },
+      {
+        question: 'Wie funktionieren Deal Lab und der Barcode-/ISBN-Scanner?',
+        answer: 'Im Deal Lab scannst du ISBNs oder Barcodes (Bücher, Spiele, LEGO) oder wählst Marke & Kategorie für einen Richtwert, dein empfohlenes Maximalgebot und 3 fertige SEO-Anzeigen. Tippe auf "eBay Sold" oder "Vinted", um echte Verkaufspreise sofort zu prüfen.',
+      },
+      {
+        question: 'Was ist der Rückwärts-Rechner und der Unterschied zwischen Marge % & ROI %?',
+        answer: 'Wechsle im Rechner auf "Gewinn → Preis": Gib deinen Wunschgewinn ein und die App berechnet den exakten Verkaufspreis inklusive aller Gebühren. Die Marge % bezieht sich auf den Verkaufspreis, der ROI % auf deinen Einkaufspreis.',
+      },
+      {
+        question: 'Was bietet ResellTracker Pro und was passiert bei Kündigung?',
+        answer: 'Pro schaltet unbegrenzten Bestand (Free bis 15 Artikel), unbegrenztes Deal Lab, Excel/CSV-Exporte, VIP-Themes und 2x XP frei. Bei Kündigung über Google Play bleibst du bis Monatsende Pro und verlierst niemals Daten.',
+      },
+      {
+        question: 'Wie funktioniert der Steuer-Monitor (DAC7 / HMRC / 1099-K)?',
+        answer: 'Unter Statistiken verfolgt die App deine Jahresverkäufe und Umsätze im Vergleich zu den Meldegrenzen der Plattformen (30 Verkäufe oder 2.000 € bei EU-DAC7). Jederzeit anpassbar unter Einstellungen → Steuer-Monitor.',
+      },
     ],
   },
   gamification: {
@@ -758,5 +774,9 @@ export const de: TranslationDictionary = {
     barcodePermDesc: 'Erlaube den Kamerazugriff, um ISBN- und Produkt-Barcodes sofort zu scannen.',
     barcodeGrantBtn: 'Kamera erlauben',
     barcodeNotFoundMsg: 'Code {code} gescannt! Tippe auf eBay Sold oder Google für echte Preise.',
+    priceEstimatedBadge: 'Richtwert · Auf eBay Sold prüfen',
+    priceVerifiedBadge: 'Verifizierter Preis',
+    optionalDetailsToggle: 'Optionale Details (Modell, Größe, Plattform)',
+    costPlaceholderOwned: '0 (falls schon deiner)',
   },
 };

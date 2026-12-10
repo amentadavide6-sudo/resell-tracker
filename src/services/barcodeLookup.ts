@@ -12,6 +12,7 @@ export interface BarcodeLookupResult {
   category: ItemCategoryId;
   imageUrl?: string;
   estimatedPrice?: number;
+  priceIsVerified?: boolean;
   source:
     | 'opac_sbn'
     | 'open_library'
@@ -79,17 +80,31 @@ function estimateBookResalePrice(
       : { price: 5, subTypeLabel: 'Manga / Fumetto' };
   }
 
-  // 2. University / Academic / Scientific / Legal / Medical Textbooks
-  const isAcademic =
-    /edises|zanichelli|mcgraw|pearson|hoepli|utet|giappichelli|giuffr[eè]|il mulino|piccin|cea\b|springer|wiley|o'reilly|elsevier|oxford university|cambridge university|masson|minerva medica|fisica|analisi matematica|elettromagnetismo|anatomia|fisiologia|chimica organica|diritto privato|diritto costituzionale|diritto penale|ingegneria|economia politica|statistica|biologia molecolare|manuale di|vol\.\s*[1234]|volume\s*[1234]/.test(
+  // 2. General Trade / Fiction Publishers (checked BEFORE subject keywords so
+  // humorous/pop-science books like "Fisica per gatti" by Mondadori never trigger Textbook pricing!)
+  const isGeneralTradePublisher =
+    /mondadori|einaudi|feltrinelli|rizzoli|adelphi|bompiani|sellerio|garzanti|longanesi|newton compton|salani|piemme|sperling|laterza|guanda|marsilio|nottetempo|iperborea|fazi|penguin|harpercollins|random house|bloomsbury|gallimard|flammarion|suhrkamp|planeta|anagrama/.test(
+      publisher.toLowerCase()
+    );
+
+  const isHardcover = /hardcover|copertina rigida|rilegato|prima edizione|first edition/.test(combined);
+
+  // 3. University / Academic / Scientific / Legal / Medical Textbooks
+  const isAcademicPublisher =
+    /edises|zanichelli|mcgraw|pearson|hoepli|utet|giappichelli|giuffr[eè]|il mulino|piccin|cea\b|springer|wiley|o'reilly|elsevier|oxford university|cambridge university|masson|minerva medica|clued|francoangeli|carocci/.test(
+      publisher.toLowerCase()
+    );
+
+  const isAcademicTitle =
+    /analisi matematica|elettromagnetismo|anatomia umana|fisiologia|chimica organica|diritto privato|diritto costituzionale|diritto penale|ingegneria|economia politica|biologia molecolare|manuale di diritto|vol\.\s*[1234]|volume\s*[1234]/.test(
       combined
     );
 
-  if (isAcademic) {
+  if (isAcademicPublisher || (!isGeneralTradePublisher && isAcademicTitle)) {
     return { price: 34, subTypeLabel: 'Testo Universitario' };
   }
 
-  // 3. Artbooks / Photography / Architecture / Design
+  // 4. Artbooks / Photography / Architecture / Design
   const isArtBook =
     /taschen|phaidon|skira|electa|thames & hudson|artbook|art book|photobook|architecture|architettura|monografia illustrata/.test(
       combined
@@ -99,13 +114,12 @@ function estimateBookResalePrice(
     return { price: 22, subTypeLabel: 'Artbook / Design' };
   }
 
-  // 4. Hardcover / Collector Fiction
-  const isHardcover = /hardcover|copertina rigida|rilegato|prima edizione|first edition/.test(combined);
+  // 5. Hardcover / Collector Fiction
   if (isHardcover) {
     return { price: 13, subTypeLabel: 'Edizione Rilegata' };
   }
 
-  // 5. Standard Fiction / Non-Fiction Paperback
+  // 6. Standard Fiction / Non-Fiction Paperback
   return { price: 9, subTypeLabel: 'Libro / Narrativa' };
 }
 
@@ -380,8 +394,8 @@ async function lookupGoogleBooks(isbn: string): Promise<BarcodeLookupResult | nu
   const thumb = info.imageLinks?.thumbnail?.replace('http://', 'https://');
   const retail = item?.saleInfo?.retailPrice?.amount;
   const est = estimateBookResalePrice(title, publisher);
-  const estimatedPrice =
-    typeof retail === 'number' && retail > 0 ? Math.max(4, Math.round(retail * 0.55)) : est.price;
+  const hasRealRetail = typeof retail === 'number' && retail > 0;
+  const estimatedPrice = hasRealRetail ? Math.max(4, Math.round(retail * 0.55)) : est.price;
 
   return {
     found: true,
@@ -395,6 +409,7 @@ async function lookupGoogleBooks(isbn: string): Promise<BarcodeLookupResult | nu
     category: 'books',
     imageUrl: thumb,
     estimatedPrice,
+    priceIsVerified: hasRealRetail,
     source: 'google_books',
   };
 }
@@ -431,6 +446,7 @@ async function lookupUpcItemDb(upc: string): Promise<BarcodeLookupResult | null>
     category: inferCategoryFromText(`${title} ${item.category || ''}`),
     imageUrl: Array.isArray(item.images) && item.images[0] ? item.images[0] : undefined,
     estimatedPrice,
+    priceIsVerified: Boolean(estimatedPrice),
     source: 'upcitemdb',
   };
 }
