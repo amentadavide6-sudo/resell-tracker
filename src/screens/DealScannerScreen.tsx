@@ -95,6 +95,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
   const [remainingScans, setRemainingScans] = useState<number>(() => getRemainingFreeScans());
   const [history, setHistory] = useState<DealHistoryEntry[]>(() => getRecentDealHistory());
   const [barcodeModalVisible, setBarcodeModalVisible] = useState<boolean>(false);
+  const [recognizedItem, setRecognizedItem] = useState<BarcodeLookupResult | null>(null);
 
   const scrollRef = useRef<any>(null);
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -142,6 +143,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
     setColor('');
     setEvaluation(null);
     setListings([]);
+    setRecognizedItem(null);
     lastScannedSigRef.current = null;
     triggerHaptic(10);
   };
@@ -315,6 +317,7 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
 
   const handleBarcodeResult = (res: BarcodeLookupResult) => {
     setBarcodeModalVisible(false);
+    setRecognizedItem(res.found ? res : null);
     setBrandQuery(res.brand);
     setModelDetail(res.modelDetail);
     setCategory(res.category);
@@ -482,8 +485,15 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
   }, [evaluation, isDark, ds]);
 
   const compLinks = useMemo(
-    () => getLiveCompLinks(brandQuery, modelDetail, activeCategoryLabel, language, currencyCode),
-    [brandQuery, modelDetail, activeCategoryLabel, language, currencyCode]
+    () =>
+      getLiveCompLinks(
+        recognizedItem?.barcode ? recognizedItem.barcode : brandQuery,
+        recognizedItem?.barcode ? '' : modelDetail,
+        recognizedItem?.barcode ? '' : activeCategoryLabel,
+        language,
+        currencyCode
+      ),
+    [recognizedItem, brandQuery, modelDetail, activeCategoryLabel, language, currencyCode]
   );
 
   const sellSpeedLabel =
@@ -1034,6 +1044,31 @@ export const DealScannerScreen: React.FC<DealScannerScreenProps> = ({
         {/* Results: Deal Verdict + Live Comps + Listing Studio */}
         {evaluation && (
           <Animated.View style={{ opacity: resultFadeAnim }}>
+            {/* Recognized Barcode/ISBN Banner */}
+            {recognizedItem && (
+              <View
+                style={[
+                  styles.recognizedCard,
+                  {
+                    backgroundColor: isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
+                    borderColor: '#10B981',
+                  },
+                ]}
+              >
+                <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.recognizedTitle, { color: colors.textPrimary }]} numberOfLines={2}>
+                    {recognizedItem.title}
+                  </Text>
+                  <Text style={[styles.recognizedMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {[recognizedItem.brand, recognizedItem.subTypeLabel, recognizedItem.publisher]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {/* Verdict Hero Card */}
             <View
               style={[
@@ -1611,6 +1646,24 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     padding: 16,
     marginBottom: 14,
+  },
+  recognizedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 12,
+  },
+  recognizedTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  recognizedMeta: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
   verdictHeader: {
     flexDirection: 'row',
