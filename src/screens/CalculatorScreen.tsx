@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
-  Vibration,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +22,7 @@ import { AddItemModal } from '../components/AddItemModal';
 import { PLATFORMS } from '../constants/platforms';
 import { SHIPPING_PRESETS } from '../constants/shipping';
 import { calculateResellProfit, calculateRequiredSellingPrice, formatCurrency } from '../services/feeCalculator';
+import { triggerHaptic } from '../services/haptics';
 import {
   getAllAvailablePlatforms,
   getAllCustomPlatforms,
@@ -74,7 +74,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
 
   const handleSelectPlatform = useCallback(
     (id: PlatformId) => {
-      Vibration.vibrate(10);
+      triggerHaptic(10);
       setPlatformId(id);
       if (id !== 'custom') {
         const target = availablePlatforms.find((p) => p.id === id) || PLATFORMS[0];
@@ -219,7 +219,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
   };
 
   const handleSaveToInventory = () => {
-    Vibration.vibrate(12);
+    triggerHaptic(12);
     setIsAddModalOpen(true);
   };
 
@@ -510,7 +510,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                   calcMode === 'standard' && { backgroundColor: colors.primary },
                 ]}
                 onPress={() => {
-                  Vibration.vibrate(10);
+                  triggerHaptic(10);
                   setCalcMode('standard');
                 }}
                 activeOpacity={0.8}
@@ -530,7 +530,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                   calcMode === 'reverse' && { backgroundColor: colors.primary },
                 ]}
                 onPress={() => {
-                  Vibration.vibrate(10);
+                  triggerHaptic(10);
                   setCalcMode('reverse');
                 }}
                 activeOpacity={0.8}
@@ -706,7 +706,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({ onSaveItemSu
                 },
               ]}
               onPress={() => {
-                Vibration.vibrate(10);
+                triggerHaptic(10);
                 handleReset();
               }}
               activeOpacity={0.75}

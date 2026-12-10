@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   purchaseProProduct,
   restoreProPurchases,
+  fetchLivePlanPrices,
   PurchasePlanId,
   PLAN_CONFIGS,
 } from '../services/purchaseService';
@@ -36,6 +37,10 @@ export const ProModal: React.FC<ProModalProps> = ({
   const [successState, setSuccessState] = useState<'none' | 'purchased' | 'restored'>('none');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [livePrices, setLivePrices] = useState<{ lifetime: string; monthly: string }>({
+    lifetime: PLAN_CONFIGS.lifetime.price,
+    monthly: PLAN_CONFIGS.monthly.price,
+  });
 
   useEffect(() => {
     if (visible) {
@@ -43,6 +48,15 @@ export const ProModal: React.FC<ProModalProps> = ({
       setErrorMsg(null);
       setInfoMsg(null);
       setLoading(false);
+      let mounted = true;
+      fetchLivePlanPrices().then((prices) => {
+        if (mounted) {
+          setLivePrices(prices);
+        }
+      });
+      return () => {
+        mounted = false;
+      };
     }
   }, [visible]);
 
@@ -59,7 +73,7 @@ export const ProModal: React.FC<ProModalProps> = ({
         setSuccessState('purchased');
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Si è verificato un errore durante la transazione con Google Play.');
+      setErrorMsg(err?.message || strings.common.error);
     } finally {
       setLoading(false);
     }
@@ -77,7 +91,7 @@ export const ProModal: React.FC<ProModalProps> = ({
         setInfoMsg(strings.proModal.restoreNotFoundMsg);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Impossibile ripristinare gli acquisti.');
+      setErrorMsg(err?.message || strings.common.error);
     } finally {
       setLoading(false);
     }
@@ -268,7 +282,7 @@ export const ProModal: React.FC<ProModalProps> = ({
                     </View>
                   </View>
                   <Text style={[styles.planPriceAmount, { color: colors.textPrimary }]}>
-                    {lifetimeConfig.price}
+                    {livePrices.lifetime}
                   </Text>
                   <Text style={styles.planPeriodText}>{strings.proModal.lifetimePeriod}</Text>
                 </View>
@@ -311,7 +325,7 @@ export const ProModal: React.FC<ProModalProps> = ({
 
                 <View style={styles.planPriceCol}>
                   <Text style={[styles.planPriceAmount, { color: colors.textPrimary }]}>
-                    {monthlyConfig.price}
+                    {livePrices.monthly}
                   </Text>
                   <Text style={styles.planPeriodText}>{strings.proModal.monthlyPeriod}</Text>
                 </View>
@@ -396,8 +410,8 @@ export const ProModal: React.FC<ProModalProps> = ({
                 <Ionicons name="sparkles" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.buyBtnText}>
                   {selectedPlan === 'lifetime'
-                    ? t('proModal.buyLifetimeBtn', { price: lifetimeConfig.price })
-                    : t('proModal.buyMonthlyBtn', { price: monthlyConfig.price })}
+                    ? t('proModal.buyLifetimeBtn', { price: livePrices.lifetime })
+                    : t('proModal.buyMonthlyBtn', { price: livePrices.monthly })}
                 </Text>
               </>
             )}

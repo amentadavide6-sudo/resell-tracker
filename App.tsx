@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Vibration } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,14 +11,16 @@ import { CalculatorScreen } from './src/screens/CalculatorScreen';
 import { InventoryScreen } from './src/screens/InventoryScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { DealScannerScreen } from './src/screens/DealScannerScreen';
 import { ProModal } from './src/components/ProModal';
 import { OnboardingModal } from './src/components/OnboardingModal';
 import { AdBanner } from './src/components/AdBanner';
 import { hasSeenOnboarding } from './src/services/onboarding';
 import { scheduleSmartNotifications } from './src/services/notifications';
 import { initIapConnection } from './src/services/purchaseService';
+import { triggerHaptic } from './src/services/haptics';
 
-type Tab = 'calculator' | 'inventory' | 'stats' | 'settings';
+type Tab = 'calculator' | 'inventory' | 'scanner' | 'stats' | 'settings';
 
 function MainApp() {
   const insets = useSafeAreaInsets();
@@ -68,6 +70,29 @@ function MainApp() {
             onOpenProModal={() => setProModalVisible(true)}
           />
         )}
+        {activeTab === 'scanner' && (
+          <DealScannerScreen
+            proRefreshKey={inventoryRefreshKey}
+            onOpenProModal={() => setProModalVisible(true)}
+            onItemSaved={() => {
+              setInventoryRefreshKey((prev) => prev + 1);
+              showAlert({
+                title: strings.common.success,
+                message: strings.dealScanner.savedSuccess,
+                icon: 'checkmark-circle',
+                iconColor: '#10B981',
+                iconBgColor: isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5',
+                buttons: [
+                  {
+                    text: strings.calculator.goToInventory,
+                    onPress: () => setActiveTab('inventory'),
+                  },
+                  { text: strings.calculator.stayHere, style: 'cancel' },
+                ],
+              });
+            }}
+          />
+        )}
         {activeTab === 'stats' && (
           <StatsScreen
             key={`stats-${inventoryRefreshKey}`}
@@ -106,6 +131,7 @@ function MainApp() {
           [
             { id: 'calculator', label: strings.tabs.calculator, activeIcon: 'calculator', inactiveIcon: 'calculator-outline' },
             { id: 'inventory', label: strings.tabs.inventory, activeIcon: 'pricetags', inactiveIcon: 'pricetags-outline' },
+            { id: 'scanner', label: strings.tabs.scanner, activeIcon: 'sparkles', inactiveIcon: 'sparkles-outline' },
             { id: 'stats', label: strings.tabs.stats, activeIcon: 'bar-chart', inactiveIcon: 'bar-chart-outline' },
             { id: 'settings', label: strings.tabs.settings, activeIcon: 'settings', inactiveIcon: 'settings-outline' },
           ] as const
@@ -117,7 +143,7 @@ function MainApp() {
               style={styles.tabItem}
               onPress={() => {
                 if (activeTab !== tab.id) {
-                  Vibration.vibrate(10);
+                  triggerHaptic(10);
                   setActiveTab(tab.id);
                 }
               }}

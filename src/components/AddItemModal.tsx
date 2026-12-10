@@ -228,7 +228,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       console.error(err);
       showAlert({
         title: strings.common.error,
-        message: 'Impossibile caricare la foto.',
+        message: strings.common.error,
         type: 'error',
       });
     }
@@ -298,7 +298,7 @@ export const AddItemModal: React.FC<AddItemModalProps> = ({
       console.error(error);
       showAlert({
         title: strings.common.error,
-        message: 'Impossibile salvare l\'articolo nel database.',
+        message: strings.common.error,
         type: 'error',
       });
     }

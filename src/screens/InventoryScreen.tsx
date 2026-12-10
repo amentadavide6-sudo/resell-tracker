@@ -8,18 +8,17 @@ import {
   Image,
   TextInput,
   ScrollView,
-  Vibration,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { triggerHaptic } from '../services/haptics';
 import { AddItemModal } from '../components/AddItemModal';
 import { MarkSoldModal } from '../components/MarkSoldModal';
 import { CustomAlertModal, CustomAlertConfig } from '../components/CustomAlertModal';
 import { CareerRoadmapModal } from '../components/CareerRoadmapModal';
 import { SocialProofModal } from '../components/SocialProofModal';
 import { ConfettiCannon } from '../components/ConfettiCannon';
-import {
-  getAllInventoryItems,
+import { getAllInventoryItems,
   insertInventoryItem,
   deleteInventoryItem,
   markItemAsSold,
@@ -205,7 +204,7 @@ export const InventoryScreen: React.FC<{ onOpenProModal?: () => void }> = ({ onO
     }
 
     try {
-      Vibration.vibrate(10);
+      triggerHaptic(10);
       insertInventoryItem({
         title: item.title,
         platformId: item.platformId,

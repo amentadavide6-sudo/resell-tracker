@@ -2,7 +2,7 @@
   "expo": {
     "name": "ResellTracker - Guadagni Vinted & eBay",
     "slug": "resell-tracker",
-    "version": "1.4.2",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.reselltracker.app",
-      "versionCode": 44,
+      "versionCode": 45,
       "adaptiveIcon": {
         "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -47,7 +47,13 @@
           "cameraPermission": "L'app accede alla fotocamera per scattare foto agli articoli da vendere."
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "L'app usa la fotocamera per scansionare codici a barre, ISBN e fotografare gli articoli."
+        }
+      ]
     ],
     "extra": {
       "eas": {

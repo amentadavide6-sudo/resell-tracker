@@ -18,6 +18,7 @@ import { useAlert } from '../context/AlertContext';
 import { exportBackup, importBackup } from '../services/backup';
 import { addXP, XP_REWARDS, getUserXP, getLevelInfo } from '../services/gamification';
 import { isProUser } from '../services/proManager';
+import { isHapticsEnabled, setHapticsEnabled, triggerHaptic } from '../services/haptics';
 import {
   areNotificationsEnabled,
   setNotificationsEnabled,
@@ -116,6 +117,7 @@ export const SettingsScreen: React.FC<{
   const [isImporting, setIsImporting] = useState(false);
   const [isPro, setIsPro] = useState<boolean>(() => isProUser());
   const [notificationsActive, setNotificationsActive] = useState<boolean>(() => areNotificationsEnabled());
+  const [hapticsActive, setHapticsActive] = useState<boolean>(() => isHapticsEnabled());
   const [fiscalMode, setFiscalModeState] = useState<FiscalSettingMode>(() => getSavedFiscalMode());
 
   const handleSelectFiscalMode = (mode: FiscalSettingMode) => {
@@ -286,7 +288,7 @@ export const SettingsScreen: React.FC<{
       console.error('Import error:', err);
       showAlert({
         title: strings.common.attention,
-        message: err?.message || 'Errore durante il ripristino del backup.',
+        message: err?.message || strings.common.error,
         type: 'error',
       });
     } finally {
@@ -322,7 +324,7 @@ export const SettingsScreen: React.FC<{
                 <Text style={styles.proTitle}>{strings.settings.proCardTitle}</Text>
               </View>
               <View style={styles.proPriceTag}>
-                <Text style={styles.proPriceText}>5,99 €</Text>
+                <Text style={styles.proPriceText}>PRO ✨</Text>
               </View>
             </View>
             <Text style={styles.proDesc}>
@@ -462,6 +464,31 @@ export const SettingsScreen: React.FC<{
               );
             })}
           </View>
+        </View>
+
+        {/* Haptic Feedback / Vibration Toggle Card */}
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{strings.settings.hapticsTitle}</Text>
+            </View>
+            <Switch
+              value={hapticsActive}
+              onValueChange={(val) => {
+                setHapticsActive(val);
+                setHapticsEnabled(val);
+                if (val) {
+                  triggerHaptic(12);
+                }
+              }}
+              trackColor={{ false: isDark ? '#374151' : '#CBD5E1', true: colors.primary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+          <Text style={[styles.cardDescription, { color: colors.textSecondary, marginBottom: 0 }]}>
+            {strings.settings.hapticsDesc}
+          </Text>
         </View>
 
         {/* VIP Themes Card (Pro Level Perks) */}

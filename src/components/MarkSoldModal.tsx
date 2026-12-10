@@ -250,7 +250,7 @@ export const MarkSoldModal: React.FC<MarkSoldModalProps> = ({
       console.error('Error marking as sold:', err);
       showAlert({
         title: strings.common.error,
-        message: 'Impossibile salvare la vendita.',
+        message: strings.common.error,
         type: 'error',
       });
     }

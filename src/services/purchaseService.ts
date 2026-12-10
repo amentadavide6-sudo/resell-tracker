@@ -109,12 +109,10 @@ export async function initIapConnection(): Promise<boolean> {
         setProUser(hasPro);
       });
 
-      // Check current customer info on boot
+      // Check current customer info on boot and sync both active and expired states
       const info = await Purchases.getCustomerInfo();
       const hasPro = checkHasProEntitlement(info);
-      if (hasPro) {
-        setProUser(true);
-      }
+      setProUser(hasPro);
       isIapInitialized = true;
       return true;
     } else {
@@ -131,7 +129,52 @@ export async function initIapConnection(): Promise<boolean> {
 }
 
 /**
- * Request real Google Play purchase for Lifetime (5,99 €) or Monthly (1,99 €).
+ * Fetches real localized prices from Google Play / RevenueCat (e.g. "$4.99", "£4.99", "9,99 €")
+ * with automatic fallback to PLAN_CONFIGS when offline or in sandbox mode.
+ */
+export async function fetchLivePlanPrices(): Promise<{ lifetime: string; monthly: string }> {
+  const fallback = {
+    lifetime: PLAN_CONFIGS.lifetime.price,
+    monthly: PLAN_CONFIGS.monthly.price,
+  };
+
+  try {
+    if (Platform.OS === 'android' && isLiveKeyConfigured()) {
+      const offerings = await Purchases.getOfferings();
+      const current = offerings.current;
+      if (!current) return fallback;
+
+      const lifetimePkg =
+        current.lifetime ||
+        current.availablePackages.find(
+          (p) =>
+            p.identifier.toLowerCase().includes('lifetime') ||
+            p.product.identifier === SKU_PRO_LIFETIME ||
+            p.product.identifier === 'reselltracker_pro'
+        );
+
+      const monthlyPkg =
+        current.monthly ||
+        current.availablePackages.find(
+          (p) =>
+            p.identifier.toLowerCase().includes('monthly') ||
+            p.product.identifier === SKU_PRO_MONTHLY
+        );
+
+      return {
+        lifetime: lifetimePkg?.product?.priceString || fallback.lifetime,
+        monthly: monthlyPkg?.product?.priceString || fallback.monthly,
+      };
+    }
+  } catch {
+    // Offline or not yet configured — use safe fallback
+  }
+
+  return fallback;
+}
+
+/**
+ * Request real Google Play purchase for Lifetime or Monthly.
  */
 export async function purchaseProProduct(planId: PurchasePlanId = 'lifetime'): Promise<boolean> {
   try {
