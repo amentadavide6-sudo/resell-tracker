@@ -2,38 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { isProUser } from '../services/proManager';
-import {
-  getBannerAdUnitId,
-  getGoogleMobileAdsModule,
-  initAdMob,
-  isAdMobReady,
-} from '../services/admobService';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../i18n';
-
-interface AdErrorBoundaryProps {
-  onError: () => void;
-  children: React.ReactNode;
-}
-
-class AdErrorBoundary extends React.Component<AdErrorBoundaryProps, { hasError: boolean }> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch() {
-    this.props.onError();
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return null;
-    }
-    return this.props.children;
-  }
-}
 
 interface AdBannerProps {
   onUpgradePress: () => void;
@@ -43,9 +13,6 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
   const { colors, isDark } = useTheme();
   const { strings } = useTranslation();
   const [isPro, setIsPro] = useState(false);
-  const [sdkReady, setSdkReady] = useState(() => isAdMobReady());
-  const [adLoaded, setAdLoaded] = useState(false);
-  const [adFailed, setAdFailed] = useState(false);
 
   useEffect(() => {
     try {
@@ -55,155 +22,112 @@ export const AdBanner: React.FC<AdBannerProps> = ({ onUpgradePress }) => {
     }
   }, []);
 
-  useEffect(() => {
-    if (isPro || sdkReady) {
-      return;
-    }
-    let mounted = true;
-    initAdMob().then((ready) => {
-      if (mounted && ready) {
-        setSdkReady(true);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [isPro, sdkReady]);
-
-  // Pro users never see ads
+  // Pro users never see the upgrade strip
   if (isPro) {
     return null;
   }
 
-  const gma = sdkReady && !adFailed ? getGoogleMobileAdsModule() : null;
-  const BannerAdComponent = gma?.BannerAd;
-  const adaptiveSize = gma?.BannerAdSize?.ANCHORED_ADAPTIVE_BANNER;
-
   return (
-    <View
+    <TouchableOpacity
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? '#111827' : '#F1F5F9',
+          backgroundColor: isDark ? '#111827' : '#F8FAFC',
           borderTopColor: colors.cardBorder,
         },
       ]}
+      onPress={onUpgradePress}
+      activeOpacity={0.8}
     >
-      <View style={styles.topBar}>
-        <View style={[styles.adBadge, isDark && { backgroundColor: '#374151' }]}>
-          <Text style={[styles.adBadgeText, isDark && { color: '#9CA3AF' }]}>{strings.banner.sponsor}</Text>
-        </View>
-
-        <TouchableOpacity
+      <View style={styles.leftRow}>
+        <View
           style={[
-            styles.removeAdsBtn,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.cardBorder,
-            },
+            styles.proBadge,
+            { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.22)' : '#EEF2FF' },
           ]}
-          onPress={onUpgradePress}
-          activeOpacity={0.7}
         >
-          <Ionicons name="sparkles" size={12} color="#F59E0B" />
-          <Text style={[styles.removeAdsText, { color: colors.textPrimary }]}>{strings.banner.removeAds}</Text>
-        </TouchableOpacity>
-      </View>
-
-      {BannerAdComponent && adaptiveSize && !adFailed && (
-        <AdErrorBoundary onError={() => setAdFailed(true)}>
-          <View style={[styles.admobSlot, !adLoaded && styles.admobHidden]}>
-            <BannerAdComponent
-              unitId={getBannerAdUnitId()}
-              size={adaptiveSize}
-              onAdLoaded={() => setAdLoaded(true)}
-              onAdFailedToLoad={() => setAdFailed(true)}
-            />
-          </View>
-        </AdErrorBoundary>
-      )}
-
-      {(!adLoaded || adFailed) && (
-        <TouchableOpacity
-          style={styles.adWrapper}
-          onPress={onUpgradePress}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.adTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          <Ionicons name="sparkles" size={11} color={isDark ? '#A5B4FC' : '#4F46E5'} />
+          <Text style={[styles.proBadgeText, { color: isDark ? '#A5B4FC' : '#4F46E5' }]}>
+            {strings.banner.sponsor}
+          </Text>
+        </View>
+        <View style={styles.textCol}>
+          <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
             {strings.banner.proTagline}
           </Text>
-          <Text style={[styles.adSub, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
             {strings.banner.proSub}
           </Text>
-        </TouchableOpacity>
-      )}
-    </View>
+        </View>
+      </View>
+
+      <View
+        style={[
+          styles.ctaPill,
+          { backgroundColor: isDark ? '#4F46E5' : '#6366F1' },
+        ]}
+      >
+        <Text style={styles.ctaText}>{strings.banner.removeAds}</Text>
+        <Ionicons name="chevron-forward" size={12} color="#FFFFFF" />
+      </View>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
     paddingHorizontal: 14,
     borderTopWidth: 1,
-    alignItems: 'center',
+    gap: 10,
   },
-  topBar: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  adBadge: {
-    backgroundColor: '#E5E7EB',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  adBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#4B5563',
-    letterSpacing: 0.5,
-  },
-  removeAdsBtn: {
+  leftRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    gap: 4,
+    gap: 8,
+    minWidth: 0,
   },
-  removeAdsText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  adWrapper: {
+  proBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 7,
     paddingVertical: 4,
-    width: '100%',
+    borderRadius: 8,
+    gap: 3,
   },
-  admobSlot: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
+  proBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
-  admobHidden: {
-    height: 0,
-    overflow: 'hidden',
+  textCol: {
+    flex: 1,
+    minWidth: 0,
   },
-  adTitle: {
+  title: {
     fontSize: 12,
     fontWeight: '700',
-    textAlign: 'center',
   },
-  adSub: {
+  subtitle: {
     fontSize: 10,
-    marginTop: 2,
-    textAlign: 'center',
+    marginTop: 1,
+  },
+  ctaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    gap: 2,
+  },
+  ctaText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

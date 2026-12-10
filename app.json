@@ -2,7 +2,7 @@
   "expo": {
     "name": "ResellTracker - Guadagni Vinted & eBay",
     "slug": "resell-tracker",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.reselltracker.app",
-      "versionCode": 43,
+      "versionCode": 44,
       "adaptiveIcon": {
         "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -30,7 +30,6 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.INTERNET",
         "android.permission.POST_NOTIFICATIONS",
-        "com.google.android.gms.permission.AD_ID",
         "com.android.vending.BILLING"
       ],
       "predictiveBackGestureEnabled": false
@@ -48,23 +47,12 @@
           "cameraPermission": "L'app accede alla fotocamera per scattare foto agli articoli da vendere."
         }
       ],
-      "expo-localization",
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-8743964016590157~4628866836",
-          "delayAppMeasurementInit": true
-        }
-      ]
+      "expo-localization"
     ],
     "extra": {
       "eas": {
         "projectId": "a2a960ad-01b2-49ef-a161-482a99e6b977"
       }
     }
-  },
-  "react-native-google-mobile-ads": {
-    "android_app_id": "ca-app-pub-8743964016590157~4628866836",
-    "delay_app_measurement_init": true
   }
 }
